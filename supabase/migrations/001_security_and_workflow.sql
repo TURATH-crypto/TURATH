@@ -57,6 +57,22 @@ alter table public.customers enable row level security;
 alter table public.tasks enable row level security;
 
 -- Remove earlier starter policies, then install the intended policies.
+-- Remove all existing policies on these tables first. PostgreSQL combines
+-- permissive policies with OR, so leaving an old broad policy could bypass these rules.
+do $
+declare p record;
+begin
+  for p in
+    select schemaname, tablename, policyname
+    from pg_policies
+    where schemaname = 'public'
+      and tablename in ('departments', 'profiles', 'customers', 'tasks')
+  loop
+    execute format('drop policy if exists %I on %I.%I', p.policyname, p.schemaname, p.tablename);
+  end loop;
+end
+$;
+
 drop policy if exists "departments_select_authenticated" on public.departments;
 drop policy if exists "profiles_select_own" on public.profiles;
 drop policy if exists "customers_select_own" on public.customers;
