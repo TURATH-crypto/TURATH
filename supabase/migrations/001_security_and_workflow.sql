@@ -59,7 +59,7 @@ alter table public.tasks enable row level security;
 -- Remove earlier starter policies, then install the intended policies.
 -- Remove all existing policies on these tables first. PostgreSQL combines
 -- permissive policies with OR, so leaving an old broad policy could bypass these rules.
-do $
+do $$
 declare p record;
 begin
   for p in
@@ -71,7 +71,7 @@ begin
     execute format('drop policy if exists %I on %I.%I', p.policyname, p.schemaname, p.tablename);
   end loop;
 end
-$;
+$$;
 
 drop policy if exists "departments_select_authenticated" on public.departments;
 drop policy if exists "profiles_select_own" on public.profiles;
