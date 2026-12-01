@@ -77,7 +77,7 @@ function App() {
   useEffect(() => {
     if (!supabase) { setLoading(false); return }
     supabase.auth.getSession().then(({data}) => { setSession(data.session); setLoading(false) })
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, next) => setSession(next))
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, next) => {\n      if (next) {\n        if (!sessionStorage.getItem('turath-session-start')) sessionStorage.setItem('turath-session-start', String(Date.now()))\n      } else {\n        sessionStorage.removeItem('turath-session-start')\n      }\n      setSession(next)\n    })
     return () => listener.subscription.unsubscribe()
   }, [])
 
