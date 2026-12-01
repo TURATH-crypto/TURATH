@@ -39,14 +39,14 @@ language sql
 stable
 security definer
 set search_path = public
-as $$
+as '
   select coalesce(
     (select p.role from public.profiles p
      where p.id = (select auth.uid()) and p.active = true
      limit 1),
-    'employee'
+    ''employee''
   );
-$$;
+';
 
 revoke all on function public.current_turath_role() from public;
 grant execute on function public.current_turath_role() to authenticated;
@@ -57,21 +57,21 @@ alter table public.customers enable row level security;
 alter table public.tasks enable row level security;
 
 -- Remove earlier starter policies, then install the intended policies.
--- Remove all existing policies on these tables first. PostgreSQL combines
--- permissive policies with OR, so leaving an old broad policy could bypass these rules.
-do $$
-declare p record;
-begin
-  for p in
-    select schemaname, tablename, policyname
-    from pg_policies
-    where schemaname = 'public'
-      and tablename in ('departments', 'profiles', 'customers', 'tasks')
-  loop
-    execute format('drop policy if exists %I on %I.%I', p.policyname, p.schemaname, p.tablename);
-  end loop;
-end
-$$;
+-- Explicitly remove all policies created by the starter and this migration.
+drop policy if exists "departments_select_authenticated" on public.departments;
+drop policy if exists "profiles_select_own" on public.profiles;
+drop policy if exists "customers_select_own" on public.customers;
+drop policy if exists "customers_insert_own" on public.customers;
+drop policy if exists "tasks_select_related" on public.tasks;
+drop policy if exists "tasks_insert_own" on public.tasks;
+drop policy if exists "Departments visible to signed-in users" on public.departments;
+drop policy if exists "Users can view permitted profiles" on public.profiles;
+drop policy if exists "Users can view permitted customers" on public.customers;
+drop policy if exists "Active users can add customers" on public.customers;
+drop policy if exists "Users can update permitted customers" on public.customers;
+drop policy if exists "Users can view related tasks" on public.tasks;
+drop policy if exists "Active users can create tasks" on public.tasks;
+drop policy if exists "Related users can update tasks" on public.tasks;
 
 drop policy if exists "departments_select_authenticated" on public.departments;
 drop policy if exists "profiles_select_own" on public.profiles;
