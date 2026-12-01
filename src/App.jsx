@@ -1,0 +1,193 @@
+import { useEffect, useMemo, useState } from 'react'
+import { supabase } from './supabase'
+import {
+  LayoutDashboard, Users, ClipboardList, Building2, Video, Paintbrush,
+  Settings, LogOut, Search, Bell, Plus, Menu, X, Clock3, CheckCircle2,
+  CircleDashed, AlertCircle, ArrowUpRight, UserRound, ShieldCheck
+} from 'lucide-react'
+
+const departments = ['الإدارة', 'العقارات', 'التشطيبات', 'الميديا']
+const navItems = [
+  { id: 'home', label: 'الرئيسية', icon: LayoutDashboard },
+  { id: 'customers', label: 'العملاء', icon: Users },
+  { id: 'tasks', label: 'المهام والتكليفات', icon: ClipboardList },
+  { id: 'team', label: 'فريق العمل', icon: UserRound },
+  { id: 'settings', label: 'الإعدادات', icon: Settings }
+]
+
+function Login({ onLogin }) {
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  async function submit(e) {
+    e.preventDefault()
+    if (!supabase) return setError('إعدادات الاتصال بقاعدة البيانات غير مكتملة.')
+    setBusy(true); setError('')
+    const { data, error } = await supabase.auth.signInWithPassword({ email, password })
+    setBusy(false)
+    if (error) setError('تعذر تسجيل الدخول. راجع البريد الإلكتروني وكلمة المرور.')
+    else onLogin(data.session)
+  }
+  return <main className="login-shell">
+    <section className="login-art">
+      <div className="brand-mark">ت</div>
+      <span className="eyebrow">TURATH GROUP</span>
+      <h1>كل أعمالك،<br/><em>في مساحة واحدة.</em></h1>
+      <p>منصة تراث لإدارة فرق العمل والعملاء والمشروعات، بوضوح وترابط.</p>
+      <div className="art-lines"><i/><i/><i/></div>
+      <small>نظام إدارة الشركة · إصدار 1.0</small>
+    </section>
+    <section className="login-panel">
+      <div className="login-box">
+        <div className="mobile-brand"><div className="brand-mark">ت</div><b>TURATH</b></div>
+        <span className="eyebrow">مرحباً بعودتك</span>
+        <h2>تسجيل الدخول</h2>
+        <p className="muted">أدخل بيانات حساب العمل للمتابعة إلى مساحة تراث.</p>
+        <form onSubmit={submit}>
+          <label>البريد الإلكتروني</label>
+          <input type="email" required value={email} onChange={e=>setEmail(e.target.value)} placeholder="name@turath.com" dir="ltr"/>
+          <label>كلمة المرور</label>
+          <input type="password" required value={password} onChange={e=>setPassword(e.target.value)} placeholder="أدخل كلمة المرور" dir="ltr"/>
+          {error && <div className="error-note"><AlertCircle size={16}/>{error}</div>}
+          <button className="primary-btn full" disabled={busy}>{busy ? 'جارٍ الدخول...' : 'دخول إلى النظام'} <ArrowUpRight size={17}/></button>
+        </form>
+        <div className="secure-note"><ShieldCheck size={16}/> اتصال آمن ومخصص لفريق العمل</div>
+      </div>
+      <footer>© {new Date().getFullYear()} TURATH GROUP</footer>
+    </section>
+  </main>
+}
+
+function App() {
+  const [session, setSession] = useState(null)
+  const [profile, setProfile] = useState(null)
+  const [page, setPage] = useState('home')
+  const [customers, setCustomers] = useState([])
+  const [tasks, setTasks] = useState([])
+  const [team, setTeam] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [notice, setNotice] = useState('')
+  const [search, setSearch] = useState('')
+  const [showCustomer, setShowCustomer] = useState(false)
+  const [showTask, setShowTask] = useState(false)
+  const [mobileNav, setMobileNav] = useState(false)
+  const [logo, setLogo] = useState(localStorage.getItem('turath-logo') || '')
+
+  useEffect(() => {
+    if (!supabase) { setLoading(false); return }
+    supabase.auth.getSession().then(({data}) => { setSession(data.session); setLoading(false) })
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, next) => setSession(next))
+    return () => listener.subscription.unsubscribe()
+  }, [])
+
+  useEffect(() => {
+    if (!session) { setProfile(null); return }
+    let active = true
+    async function load() {
+      const { data } = await supabase.from('profiles').select('id, full_name, username, role, job_title, active, department_id, departments(name)').eq('id', session.user.id).maybeSingle()
+      if (active) setProfile(data || { full_name: session.user.email, role: 'employee' })
+      const [c, t, p] = await Promise.all([
+        supabase.from('customers').select('*').order('created_at', {ascending:false}).limit(100),
+        supabase.from('tasks').select('*').order('created_at', {ascending:false}).limit(100),
+        supabase.from('profiles').select('id,full_name,username,job_title,role,active,departments(name)').limit(100)
+      ])
+      if (!active) return
+      setCustomers(c.data || []); setTasks(t.data || []); setTeam(p.data || [])
+    }
+    load()
+    return () => { active = false }
+  }, [session])
+
+  useEffect(() => {
+    if (!session) return
+    const expires = Number(sessionStorage.getItem('turath-session-start') || Date.now())
+    if (!sessionStorage.getItem('turath-session-start')) sessionStorage.setItem('turath-session-start', String(expires))
+    const remaining = Math.max(0, expires + 5 * 60 * 60 * 1000 - Date.now())
+    const timer = setTimeout(() => supabase.auth.signOut(), remaining)
+    return () => clearTimeout(timer)
+  }, [session])
+
+  async function refresh() {
+    const [c,t,p] = await Promise.all([
+      supabase.from('customers').select('*').order('created_at',{ascending:false}).limit(100),
+      supabase.from('tasks').select('*').order('created_at',{ascending:false}).limit(100),
+      supabase.from('profiles').select('id,full_name,username,job_title,role,active,departments(name)').limit(100)
+    ])
+    setCustomers(c.data || []); setTasks(t.data || []); setTeam(p.data || [])
+  }
+  async function logout() { sessionStorage.removeItem('turath-session-start'); await supabase.auth.signOut() }
+  async function addCustomer(e) {
+    e.preventDefault()
+    const form = new FormData(e.currentTarget)
+    const {error} = await supabase.from('customers').insert({
+      name: form.get('name'), phone: form.get('phone'), email: form.get('email') || null,
+      notes: form.get('notes') || null, created_by: session.user.id
+    })
+    if (error) setNotice('لم نتمكن من حفظ العميل. راجع أعمدة جدول العملاء وسياسات الصلاحيات.')
+    else { setShowCustomer(false); setNotice('تمت إضافة العميل بنجاح'); refresh() }
+  }
+  async function addTask(e) {
+    e.preventDefault()
+    const form = new FormData(e.currentTarget)
+    const {error} = await supabase.from('tasks').insert({
+      title: form.get('title'), description: form.get('description') || null,
+      status: 'pending', created_by: session.user.id
+    })
+    if (error) setNotice('تعذر حفظ المهمة. تحقق من إعدادات جدول المهام.')
+    else { setShowTask(false); setNotice('تمت إضافة المهمة'); refresh() }
+  }
+
+  const filteredCustomers = useMemo(() => customers.filter(x => [x.name,x.phone,x.email].filter(Boolean).join(' ').toLowerCase().includes(search.toLowerCase())), [customers,search])
+  const filteredTasks = useMemo(() => tasks.filter(x => [x.title,x.description,x.status].filter(Boolean).join(' ').toLowerCase().includes(search.toLowerCase())), [tasks,search])
+  if (loading) return <div className="loading-screen"><div className="brand-mark">ت</div><span>جارٍ تجهيز مساحة تراث...</span></div>
+  if (!session) return <Login onLogin={setSession}/>
+  const name = profile?.full_name || profile?.username || session.user.email
+  const isAdmin = profile?.role === 'admin' || profile?.role === 'manager'
+
+  return <div className="app-shell">
+    {mobileNav && <button className="scrim" onClick={()=>setMobileNav(false)} aria-label="إغلاق القائمة"/>}
+    <aside className={mobileNav ? 'sidebar open' : 'sidebar'}>
+      <div className="side-brand"><div className="brand-mark small">ت</div><div><b>TURATH</b><small>GROUP WORKSPACE</small></div><button className="close-nav" onClick={()=>setMobileNav(false)}><X/></button></div>
+      <div className="workspace-label">مساحة العمل</div>
+      <nav>{navItems.map(item => <button key={item.id} className={page===item.id?'nav-item active':'nav-item'} onClick={()=>{setPage(item.id);setMobileNav(false);setSearch('')}}><item.icon size={19}/><span>{item.label}</span>{item.id==='tasks' && tasks.length>0 && <small>{tasks.length}</small>}</button>)}</nav>
+      <div className="side-bottom"><div className="side-help"><div className="help-icon"><Building2 size={18}/></div><b>تراث جروب</b><p>مساحة موحدة لإدارة أعمالك.</p></div><button className="logout-btn" onClick={logout}><LogOut size={17}/> تسجيل الخروج</button></div>
+    </aside>
+
+    <main className="main-area">
+      <header className="topbar"><div className="top-left"><button className="mobile-menu" onClick={()=>setMobileNav(true)}><Menu/></button><div><span className="crumb">مساحة العمل</span><h2>{navItems.find(n=>n.id===page)?.label}</h2></div></div><div className="top-actions"><div className="today"><Clock3 size={15}/>{new Intl.DateTimeFormat('ar-EG',{weekday:'long',day:'numeric',month:'long'}).format(new Date())}</div><button className="icon-btn" title="الإشعارات"><Bell size={18}/><i/></button><div className="user-chip"><div className="avatar">{String(name).charAt(0)}</div><div><b>{name}</b><small>{profile?.job_title || 'عضو فريق'}</small></div></div></div></header>
+
+      <div className="page-content">
+        {notice && <div className="notice"><span>{notice}</span><button onClick={()=>setNotice('')}><X size={16}/></button></div>}
+        {page==='home' && <>
+          <section className="welcome-row"><div><span className="eyebrow">لوحة المتابعة</span><h1>أهلاً، {name} <span>👋</span></h1><p>إليك نظرة سريعة على سير العمل داخل تراث اليوم.</p></div><div className="welcome-date">{new Date().toLocaleDateString('ar-EG',{day:'numeric',month:'long',year:'numeric'})}</div></section>
+          <section className="stats-grid">
+            <Stat icon={Users} label="إجمالي العملاء" value={customers.length} tint="blue" hint="العملاء المسجلون"/>
+            <Stat icon={ClipboardList} label="إجمالي المهام" value={tasks.length} tint="violet" hint="كل التكليفات"/>
+            <Stat icon={CheckCircle2} label="مهام مكتملة" value={tasks.filter(t=>t.status==='completed'||t.status==='done').length} tint="green" hint="تم إنجازها"/>
+            <Stat icon={UserRound} label="أفراد الفريق" value={team.length} tint="sand" hint="حسابات الموظفين"/>
+          </section>
+          <section className="dashboard-grid"><div className="panel"><div className="panel-head"><div><h3>أحدث المهام</h3><p>متابعة آخر التكليفات المسجلة</p></div><button className="text-btn" onClick={()=>setPage('tasks')}>عرض الكل <ArrowUpRight size={15}/></button></div>{tasks.slice(0,5).length ? tasks.slice(0,5).map(t=><TaskRow key={t.id} task={t}/>) : <Empty icon={ClipboardList} title="لا توجد مهام بعد" text="ابدأ بإضافة أول مهمة لفريق العمل."/>}</div>
+          <div className="panel"><div className="panel-head"><div><h3>أحدث العملاء</h3><p>آخر العملاء الذين تمت إضافتهم</p></div><button className="text-btn" onClick={()=>setPage('customers')}>عرض الكل <ArrowUpRight size={15}/></button></div>{customers.slice(0,5).length ? customers.slice(0,5).map(c=><div className="customer-row" key={c.id}><div className="avatar pale">{(c.name||'?').charAt(0)}</div><div className="row-grow"><b>{c.name}</b><small>{c.phone||c.email||'بدون بيانات اتصال'}</small></div><ArrowUpRight size={15} className="muted-icon"/></div>) : <Empty icon={Users} title="قائمة العملاء فارغة" text="ستظهر هنا أحدث بيانات العملاء."/>}</div></section>
+          <section className="department-section"><div className="panel-head"><div><h3>قطاعات الشركة</h3><p>الأقسام الرئيسية في مساحة تراث</p></div></div><div className="department-grid"><Department icon={Building2} name="العقارات" desc="العملاء والفرص العقارية" color="blue"/><Department icon={Paintbrush} name="التشطيبات" desc="المشروعات والتنفيذ" color="sand"/><Department icon={Video} name="الميديا" desc="المحتوى والإنتاج الإبداعي" color="violet"/><Department icon={ShieldCheck} name="الإدارة" desc="الإشراف وإدارة الشركة" color="green"/></div></section>
+        </>}
+        {page==='customers' && <><PageIntro title="إدارة العملاء" text="سجل بيانات العملاء وتابع التواصل معهم." action={()=>setShowCustomer(true)} actionText="إضافة عميل"/><div className="toolbar"><div className="searchbox"><Search size={17}/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="ابحث بالاسم أو رقم الهاتف..."/></div><span className="result-count">{filteredCustomers.length} عميل</span></div><div className="panel table-panel"><div className="table-wrap"><table><thead><tr><th>اسم العميل</th><th>رقم الهاتف</th><th>البريد الإلكتروني</th><th>ملاحظات</th></tr></thead><tbody>{filteredCustomers.map(c=><tr key={c.id}><td><b>{c.name}</b></td><td dir="ltr">{c.phone||'—'}</td><td dir="ltr">{c.email||'—'}</td><td>{c.notes||'—'}</td></tr>)}</tbody></table>{!filteredCustomers.length&&<Empty icon={Users} title="لا توجد نتائج" text="أضف عميلاً جديداً أو غيّر كلمات البحث."/>}</div></div></>}
+        {page==='tasks' && <><PageIntro title="المهام والتكليفات" text="أنشئ المهام وسجل متابعة تنفيذها." action={()=>setShowTask(true)} actionText="مهمة جديدة"/><div className="toolbar"><div className="searchbox"><Search size={17}/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="ابحث في المهام..."/></div><span className="result-count">{filteredTasks.length} مهمة</span></div><div className="task-list panel">{filteredTasks.map(t=><TaskRow key={t.id} task={t} large/>)}{!filteredTasks.length&&<Empty icon={ClipboardList} title="لا توجد مهام" text="ابدأ بإنشاء أول تكليف."/>}</div></>}
+        {page==='team' && <><PageIntro title="فريق العمل" text="عرض حسابات الموظفين المسجلة على النظام."/><div className="team-grid">{team.map(p=><div className="team-card" key={p.id}><div className="avatar large">{(p.full_name||p.username||'?').charAt(0)}</div><b>{p.full_name||p.username||'موظف'}</b><span>{p.job_title||'عضو فريق'}</span><small>{p.departments?.name||'لم يحدد القسم'}</small><i className={p.active===false?'status inactive':'status'}>{p.active===false?'غير نشط':'نشط'}</i></div>)}</div>{!team.length&&<div className="panel"><Empty icon={Users} title="لا يوجد موظفون ظاهرون" text="ستظهر حسابات الفريق هنا بعد ربط ملفات الموظفين." /></div>}</>}
+        {page==='settings' && <><PageIntro title="إعدادات النظام" text="إعدادات مساحة العمل والهوية البصرية."/><div className="settings-grid"><div className="panel settings-card"><div className="settings-icon"><Building2/></div><h3>هوية الشركة</h3><p>أضف رابط شعار تراث ليظهر في مساحة العمل.</p><label>رابط الشعار</label><input value={logo} onChange={e=>setLogo(e.target.value)} placeholder="https://example.com/logo.png" dir="ltr"/><button className="primary-btn" onClick={()=>{localStorage.setItem('turath-logo',logo);setNotice('تم حفظ الشعار على هذا الجهاز')}}>حفظ الشعار</button></div><div className="panel settings-card"><div className="settings-icon"><ShieldCheck/></div><h3>الأمان والجلسات</h3><p>يتم إنهاء جلسة الدخول تلقائياً بعد خمس ساعات من تسجيل الدخول على هذا الجهاز.</p><div className="security-line"><span>مدة الجلسة</span><b>5 ساعات</b></div><div className="security-line"><span>المستخدم الحالي</span><b>{session.user.email}</b></div><div className="security-line"><span>مستوى الصلاحية</span><b>{isAdmin?'إدارة':'موظف'}</b></div></div></div></>}
+      </div>
+      <footer className="app-footer"><span>© TURATH GROUP</span><span>مساحة عمل موحدة لإدارة الشركة</span></footer>
+    </main>
+    {showCustomer&&<Modal title="إضافة عميل جديد" close={()=>setShowCustomer(false)}><form onSubmit={addCustomer}><label>اسم العميل *</label><input name="name" required placeholder="الاسم بالكامل"/><label>رقم الهاتف</label><input name="phone" placeholder="01xxxxxxxxx" dir="ltr"/><label>البريد الإلكتروني</label><input name="email" type="email" placeholder="name@email.com" dir="ltr"/><label>ملاحظات</label><textarea name="notes" rows="3" placeholder="تفاصيل إضافية عن العميل"/><button className="primary-btn full">حفظ العميل</button></form></Modal>}
+    {showTask&&<Modal title="إنشاء مهمة جديدة" close={()=>setShowTask(false)}><form onSubmit={addTask}><label>عنوان المهمة *</label><input name="title" required placeholder="اكتب عنوان المهمة"/><label>تفاصيل المهمة</label><textarea name="description" rows="4" placeholder="اكتب تفاصيل التكليف..."/><button className="primary-btn full">إنشاء المهمة</button></form></Modal>}
+  </div>
+}
+
+function Stat({icon:Icon,label,value,tint,hint}) { return <div className="stat-card"><div className={'stat-icon '+tint}><Icon size={20}/></div><span>{label}</span><strong>{value}</strong><small>{hint}</small></div> }
+function TaskRow({task,large}) { const done=task.status==='completed'||task.status==='done'; return <div className={large?'task-row large-row':'task-row'}><div className={done?'task-status done':'task-status'}>{done?<CheckCircle2 size={18}/>:<CircleDashed size={18}/>}</div><div className="row-grow"><b>{task.title||'مهمة بدون عنوان'}</b>{large&&<small>{task.description||'لا توجد تفاصيل إضافية'}</small>}</div><span className={done?'pill done-pill':'pill pending-pill'}>{done?'مكتملة':'قيد المتابعة'}</span></div> }
+function Empty({icon:Icon,title,text}) { return <div className="empty-state"><div><Icon size={23}/></div><b>{title}</b><p>{text}</p></div> }
+function PageIntro({title,text,action,actionText}) { return <section className="page-intro"><div><span className="eyebrow">إدارة مساحة العمل</span><h1>{title}</h1><p>{text}</p></div>{action&&<button className="primary-btn" onClick={action}><Plus size={17}/>{actionText}</button>}</section> }
+function Department({icon:Icon,name,desc,color}) { return <div className="department-card"><div className={'department-icon '+color}><Icon size={20}/></div><div><b>{name}</b><small>{desc}</small></div><ArrowUpRight size={16}/></div> }
+function Modal({title,close,children}) { return <div className="modal-backdrop" onMouseDown={e=>e.target===e.currentTarget&&close()}><div className="modal"><div className="modal-head"><h3>{title}</h3><button onClick={close}><X/></button></div>{children}</div></div> }
+
+export default App
