@@ -8,10 +8,10 @@ import {
 
 const departments = ['الإدارة', 'العقارات', 'التشطيبات', 'الميديا']
 const navItems = [
-  { id: 'home', label: 'الرئيسية', icon: LayoutDashboard },
+  { id: 'portfolio', label: 'معرض الأعمال', icon: ImageIcon },
+  { id: 'home', label: 'لوحة المتابعة', icon: LayoutDashboard },
   { id: 'customers', label: 'العملاء', icon: Users },
   { id: 'tasks', label: 'المهام والتكليفات', icon: ClipboardList },
-  { id: 'portfolio', label: 'معرض الأعمال', icon: ImageIcon },
   { id: 'team', label: 'فريق العمل', icon: UserRound },
   { id: 'settings', label: 'الإعدادات', icon: Settings }
 ]
@@ -63,12 +63,14 @@ function Login({ onLogin }) {
 function App() {
   const [session, setSession] = useState(null)
   const [profile, setProfile] = useState(null)
-  const [page, setPage] = useState('home')
+  const [page, setPage] = useState('portfolio')
   const [customers, setCustomers] = useState([])
   const [tasks, setTasks] = useState([])
   const [team, setTeam] = useState([])
   const [portfolio, setPortfolio] = useState([])
   const [showPortfolio, setShowPortfolio] = useState(false)
+  const [showEmployee, setShowEmployee] = useState(false)
+  const [employeeBusy, setEmployeeBusy] = useState(false)
   const [loading, setLoading] = useState(true)
   const [notice, setNotice] = useState('')
   const [search, setSearch] = useState('')
@@ -159,10 +161,23 @@ function App() {
       title: form.get('title'), description: form.get('description') || null,
       image_url: form.get('image_url'), category: form.get('category') || 'عام',
       price: form.get('price') ? Number(form.get('price')) : null,
-      status: 'draft', created_by: session.user.id
+      status: form.get('status') || 'published', created_by: session.user.id
     })
     if (error) setNotice('تعذر حفظ العمل. تأكد من تشغيل تحديث قاعدة البيانات.')
     else { setShowPortfolio(false); setNotice('تمت إضافة العمل إلى معرض الأعمال'); refresh() }
+  }
+
+  async function addEmployee(e) {
+    e.preventDefault()
+    const form = new FormData(e.currentTarget)
+    setEmployeeBusy(true)
+    const { data, error } = await supabase.functions.invoke('create-employee', { body: {
+      full_name: form.get('full_name'), email: form.get('email'), password: form.get('password'),
+      job_title: form.get('job_title'), department: form.get('department')
+    }})
+    setEmployeeBusy(false)
+    if (error || data?.error) setNotice(data?.error || 'تعذر إنشاء الموظف. تأكد من نشر خدمة إنشاء الموظفين في Supabase.')
+    else { setShowEmployee(false); setNotice('تم إنشاء حساب الموظف بنجاح'); refresh() }
   }
 
   async function updatePortfolioStatus(item, status) {
@@ -214,18 +229,19 @@ function App() {
         {page==='tasks' && <><PageIntro title="المهام والتكليفات" text="أنشئ المهام وسجل متابعة تنفيذها." action={()=>setShowTask(true)} actionText="مهمة جديدة"/><div className="toolbar"><div className="searchbox"><Search size={17}/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="ابحث في المهام..."/></div><span className="result-count">{filteredTasks.length} مهمة</span></div><div className="task-list panel">{filteredTasks.map(t=><TaskRow key={t.id} task={t} large onStatusChange={status=>updateTaskStatus(t,status)}/>)}{!filteredTasks.length&&<Empty icon={ClipboardList} title="لا توجد مهام" text="ابدأ بإنشاء أول تكليف."/>}</div></>}
         {page==='portfolio' && <>
           <PageIntro title="معرض الأعمال" text="واجهة أنيقة لعرض المنتجات والمشروعات، مع أدوات تشغيل منفصلة للفريق." action={isAdmin?()=>setShowPortfolio(true):null} actionText="إضافة عمل"/>
-          <div className="portfolio-intro"><div><span className="eyebrow">TURATH COLLECTION</span><h2>أعمال تستحق أن تُعرض.</h2><p>كل مشروع له حكايته، وكل تفصيلة لها مكانها.</p></div><div className="portfolio-count"><b>{portfolio.filter(x=>x.status==='published').length}</b><span>عمل منشور</span></div></div>
-          <div className="portfolio-grid">{portfolio.filter(x=>isAdmin || x.status==='published').map(item=><article className="portfolio-card" key={item.id}><div className="portfolio-image">{item.image_url?<img src={item.image_url} alt={item.title}/>:<div className="portfolio-placeholder"><ImageIcon size={32}/><span>TURATH</span></div>}<span className={'portfolio-badge '+(item.status==='published'?'published':'')}>{item.status==='published'?'منشور':item.status==='in_progress'?'قيد التشغيل':'مسودة'}</span></div><div className="portfolio-card-body"><small>{item.category||'أعمال تراث'}</small><h3>{item.title}</h3><p>{item.description||'تفاصيل العمل قريباً.'}</p>{item.price!=null&&<strong>{Number(item.price).toLocaleString('ar-EG')} جنيه</strong>}{isAdmin&&<div className="portfolio-ops"><span>حالة التشغيل والعرض</span><select value={item.status} onChange={e=>updatePortfolioStatus(item,e.target.value)}><option value="draft">مسودة</option><option value="in_progress">قيد التشغيل</option><option value="published">منشور بالمعرض</option></select></div>}</div></article>)}</div>
+          <div className="portfolio-intro"><div><span className="eyebrow">TURATH COLLECTION</span><h2>أعمال تستحق أن تُعرض.</h2><p>معرض تراث الرئيسي — اعرض منتجاتك ومشروعاتك وتابع حالة تشغيلها ونشرها.</p><div className="portfolio-hero-actions"><button className="portfolio-hero-btn" onClick={()=>setShowPortfolio(true)}><Plus size={16}/> إضافة عمل جديد</button><span>المعروض للجمهور: {portfolio.filter(x=>x.status==='published').length} أعمال</span></div></div><div className="portfolio-count"><b>{portfolio.filter(x=>x.status==='published').length}</b><span>عمل منشور</span></div></div>
+          <div className="portfolio-grid">{portfolio.filter(x=>isAdmin || x.status==='published').map(item=><article className="portfolio-card" key={item.id}><div className="portfolio-image">{item.image_url?<img src={item.image_url} alt={item.title}/>:<div className="portfolio-placeholder"><ImageIcon size={32}/><span>TURATH</span></div>}<span className={'portfolio-badge '+(item.status==='published'?'published':'')}>{item.status==='published'?'منشور':item.status==='in_progress'?'قيد التشغيل':'مسودة'}</span></div><div className="portfolio-card-body"><small>{item.category||'أعمال تراث'}</small><h3>{item.title}</h3><p>{item.description||'تفاصيل العمل قريباً.'}</p>{item.price!=null&&<strong>{Number(item.price).toLocaleString('ar-EG')} جنيه</strong>}{isAdmin&&<div className="portfolio-ops"><span>حالة العمل</span><select value={item.status} onChange={e=>updatePortfolioStatus(item,e.target.value)}><option value="draft">مسودة</option><option value="in_progress">قيد التشغيل</option><option value="published">منشور بالمعرض</option></select>{item.status!=='published'&&<button type="button" className="publish-btn" onClick={()=>updatePortfolioStatus(item,'published')}>نشر الآن</button>}</div>}</div></article>)}</div>
           {!portfolio.length&&<div className="panel"><Empty icon={ImageIcon} title="المعرض لسه فاضي" text="أضف أول مشروع بصورة ورابطها عشان يظهر هنا."/></div>}
           {!isAdmin&&<p className="portfolio-view-note">أنت بتشاهد الأعمال المنشورة فقط.</p>}
         </>}
-        {page==='team' && <><PageIntro title="فريق العمل" text="عرض حسابات الموظفين المسجلة على النظام."/><div className="team-grid">{team.map(p=><div className="team-card" key={p.id}><div className="avatar large">{(p.full_name||p.username||'?').charAt(0)}</div><b>{p.full_name||p.username||'موظف'}</b><span>{p.job_title||'عضو فريق'}</span><small>{p.departments?.name||'لم يحدد القسم'}</small><i className={p.active===false?'status inactive':'status'}>{p.active===false?'غير نشط':'نشط'}</i></div>)}</div>{!team.length&&<div className="panel"><Empty icon={Users} title="لا يوجد موظفون ظاهرون" text="ستظهر حسابات الفريق هنا بعد ربط ملفات الموظفين." /></div>}</>}
+        {page==='team' && <><PageIntro title="فريق العمل" text="إدارة حسابات الموظفين وتوزيعهم على أقسام الشركة." action={isAdmin?()=>setShowEmployee(true):null} actionText="إضافة موظف"/><div className="team-grid">{team.map(p=><div className="team-card" key={p.id}><div className="avatar large">{(p.full_name||p.username||'?').charAt(0)}</div><b>{p.full_name||p.username||'موظف'}</b><span>{p.job_title||'عضو فريق'}</span><small>{p.departments?.name||'لم يحدد القسم'}</small><i className={p.active===false?'status inactive':'status'}>{p.active===false?'غير نشط':'نشط'}</i></div>)}</div>{!team.length&&<div className="panel"><Empty icon={Users} title="لا يوجد موظفون ظاهرون" text="ستظهر حسابات الفريق هنا بعد ربط ملفات الموظفين." /></div>}</>}
         {page==='settings' && <><PageIntro title="إعدادات النظام" text="إعدادات مساحة العمل والهوية البصرية."/><div className="settings-grid"><div className="panel settings-card"><div className="settings-icon"><Building2/></div><h3>هوية الشركة</h3><p>أضف رابط شعار تراث ليظهر في مساحة العمل.</p><label>رابط الشعار</label><input value={logo} onChange={e=>setLogo(e.target.value)} placeholder="https://example.com/logo.png" dir="ltr"/><button className="primary-btn" onClick={()=>{localStorage.setItem('turath-logo',logo);setNotice('تم حفظ الشعار على هذا الجهاز')}}>حفظ الشعار</button></div><div className="panel settings-card"><div className="settings-icon"><ShieldCheck/></div><h3>الأمان والجلسات</h3><p>يتم إنهاء جلسة الدخول تلقائياً بعد خمس ساعات من تسجيل الدخول على هذا الجهاز.</p><div className="security-line"><span>مدة الجلسة</span><b>5 ساعات</b></div><div className="security-line"><span>المستخدم الحالي</span><b>{session.user.email}</b></div><div className="security-line"><span>مستوى الصلاحية</span><b>{isAdmin?'إدارة':'موظف'}</b></div></div></div></>}
       </div>
       <footer className="app-footer"><span>© TURATH GROUP</span><span>مساحة عمل موحدة لإدارة الشركة</span></footer>
     </main>
     {showCustomer&&<Modal title="إضافة عميل جديد" close={()=>setShowCustomer(false)}><form onSubmit={addCustomer}><label>اسم العميل *</label><input name="name" required placeholder="الاسم بالكامل"/><label>رقم الهاتف</label><input name="phone" placeholder="01xxxxxxxxx" dir="ltr"/><label>البريد الإلكتروني</label><input name="email" type="email" placeholder="name@email.com" dir="ltr"/><label>ملاحظات</label><textarea name="notes" rows="3" placeholder="تفاصيل إضافية عن العميل"/><button className="primary-btn full">حفظ العميل</button></form></Modal>}
-    {showPortfolio&&<Modal title="إضافة عمل للمعرض" close={()=>setShowPortfolio(false)}><form onSubmit={addPortfolioItem}><label>اسم العمل / المنتج *</label><input name="title" required placeholder="مثال: مشروع فيلا النخيل"/><label>رابط الصورة *</label><input name="image_url" type="url" required placeholder="https://..." dir="ltr"/><label>التصنيف</label><input name="category" placeholder="عقارات، تشطيبات، ميديا..."/><label>وصف مختصر</label><textarea name="description" rows="3" placeholder="اكتب نبذة عن العمل..."/><label>السعر (اختياري)</label><input name="price" type="number" min="0" placeholder="0"/><button className="primary-btn full">حفظ في المعرض</button></form></Modal>}
+    {showPortfolio&&<Modal title="إضافة عمل للمعرض" close={()=>setShowPortfolio(false)}><form onSubmit={addPortfolioItem}><label>اسم العمل / المنتج *</label><input name="title" required placeholder="مثال: مشروع فيلا النخيل"/><label>رابط الصورة *</label><input name="image_url" type="url" required placeholder="https://..." dir="ltr"/><label>التصنيف</label><input name="category" placeholder="عقارات، تشطيبات، ميديا..."/><label>وصف مختصر</label><textarea name="description" rows="3" placeholder="اكتب نبذة عن العمل..."/><label>السعر (اختياري)</label><input name="price" type="number" min="0" placeholder="0"/><label>حالة العمل عند الحفظ</label><select name="status" defaultValue="published"><option value="published">نشر في المعرض الآن</option><option value="in_progress">قيد التشغيل — غير منشور</option><option value="draft">حفظ كمسودة</option></select><button className="primary-btn full">حفظ ونشر العمل</button></form></Modal>}
+    {showEmployee&&<Modal title="إضافة موظف جديد" close={()=>setShowEmployee(false)}><form onSubmit={addEmployee}><label>اسم الموظف *</label><input name="full_name" required placeholder="الاسم بالكامل"/><label>البريد الإلكتروني *</label><input name="email" type="email" required placeholder="employee@email.com" dir="ltr"/><label>كلمة مرور مؤقتة *</label><input name="password" type="password" minLength="8" required placeholder="8 أحرف على الأقل" dir="ltr"/><label>القسم</label><select name="department" defaultValue="الإدارة">{departments.map(d=><option key={d} value={d}>{d}</option>)}</select><label>المسمى الوظيفي</label><input name="job_title" placeholder="مثال: مصمم جرافيك"/><button className="primary-btn full" disabled={employeeBusy}>{employeeBusy?'جارٍ إنشاء الحساب...':'إنشاء حساب الموظف'}</button></form></Modal>}
     {showTask&&<Modal title="إنشاء مهمة جديدة" close={()=>setShowTask(false)}><form onSubmit={addTask}><label>عنوان المهمة *</label><input name="title" required placeholder="اكتب عنوان المهمة"/><label>تفاصيل المهمة</label><textarea name="description" rows="4" placeholder="اكتب تفاصيل التكليف..."/><label>إسناد إلى موظف</label><select name="assigned_to" defaultValue=""><option value="">بدون إسناد حالياً</option>{team.filter(p=>p.active!==false).map(p=><option key={p.id} value={p.id}>{p.full_name||p.username} — {p.departments?.name||'بدون قسم'}</option>)}</select><label>تاريخ التسليم</label><input name="due_date" type="date"/><button className="primary-btn full">إنشاء المهمة</button></form></Modal>}
   </div>
 }
