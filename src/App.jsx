@@ -70,7 +70,6 @@ function App() {
   const [portfolio, setPortfolio] = useState([])
   const [showPortfolio, setShowPortfolio] = useState(false)
   const [showEmployee, setShowEmployee] = useState(false)
-  const [employeeBusy, setEmployeeBusy] = useState(false)
   const [loading, setLoading] = useState(true)
   const [notice, setNotice] = useState('')
   const [search, setSearch] = useState('')
@@ -167,18 +166,6 @@ function App() {
     else { setShowPortfolio(false); setNotice('تمت إضافة العمل إلى معرض الأعمال'); refresh() }
   }
 
-  async function addEmployee(e) {
-    e.preventDefault()
-    const form = new FormData(e.currentTarget)
-    setEmployeeBusy(true)
-    const { data, error } = await supabase.functions.invoke('create-employee', { body: {
-      full_name: form.get('full_name'), email: form.get('email'), password: form.get('password'),
-      job_title: form.get('job_title'), department: form.get('department')
-    }})
-    setEmployeeBusy(false)
-    if (error || data?.error) setNotice(data?.error || 'تعذر إنشاء الموظف. تأكد من نشر خدمة إنشاء الموظفين في Supabase.')
-    else { setShowEmployee(false); setNotice('تم إنشاء حساب الموظف بنجاح'); refresh() }
-  }
 
   async function updatePortfolioStatus(item, status) {
     const { error } = await supabase.from('portfolio_items').update({ status }).eq('id', item.id)
@@ -241,7 +228,7 @@ function App() {
     </main>
     {showCustomer&&<Modal title="إضافة عميل جديد" close={()=>setShowCustomer(false)}><form onSubmit={addCustomer}><label>اسم العميل *</label><input name="name" required placeholder="الاسم بالكامل"/><label>رقم الهاتف</label><input name="phone" placeholder="01xxxxxxxxx" dir="ltr"/><label>البريد الإلكتروني</label><input name="email" type="email" placeholder="name@email.com" dir="ltr"/><label>ملاحظات</label><textarea name="notes" rows="3" placeholder="تفاصيل إضافية عن العميل"/><button className="primary-btn full">حفظ العميل</button></form></Modal>}
     {showPortfolio&&<Modal title="إضافة عمل للمعرض" close={()=>setShowPortfolio(false)}><form onSubmit={addPortfolioItem}><label>اسم العمل / المنتج *</label><input name="title" required placeholder="مثال: مشروع فيلا النخيل"/><label>رابط الصورة *</label><input name="image_url" type="url" required placeholder="https://..." dir="ltr"/><label>التصنيف</label><input name="category" placeholder="عقارات، تشطيبات، ميديا..."/><label>وصف مختصر</label><textarea name="description" rows="3" placeholder="اكتب نبذة عن العمل..."/><label>السعر (اختياري)</label><input name="price" type="number" min="0" placeholder="0"/><label>حالة العمل عند الحفظ</label><select name="status" defaultValue="published"><option value="published">نشر في المعرض الآن</option><option value="in_progress">قيد التشغيل — غير منشور</option><option value="draft">حفظ كمسودة</option></select><button className="primary-btn full">حفظ ونشر العمل</button></form></Modal>}
-    {showEmployee&&<Modal title="إضافة موظف جديد" close={()=>setShowEmployee(false)}><form onSubmit={addEmployee}><label>اسم الموظف *</label><input name="full_name" required placeholder="الاسم بالكامل"/><label>البريد الإلكتروني *</label><input name="email" type="email" required placeholder="employee@email.com" dir="ltr"/><label>كلمة مرور مؤقتة *</label><input name="password" type="password" minLength="8" required placeholder="8 أحرف على الأقل" dir="ltr"/><label>القسم</label><select name="department" defaultValue="الإدارة">{departments.map(d=><option key={d} value={d}>{d}</option>)}</select><label>المسمى الوظيفي</label><input name="job_title" placeholder="مثال: مصمم جرافيك"/><button className="primary-btn full" disabled={employeeBusy}>{employeeBusy?'جارٍ إنشاء الحساب...':'إنشاء حساب الموظف'}</button></form></Modal>}
+    {showEmployee&&<Modal title="إضافة موظف جديد" close={()=>setShowEmployee(false)}><div className="employee-setup-note"><p>إضافة حساب موظف تحتاج خدمة آمنة على الخادم حتى لا نكشف صلاحيات الإدارة داخل المتصفح.</p><p>الخدمة دي لسه محتاجة إعداد ونشر في Supabase. تقدر حاليًا تنشئ المستخدم من لوحة Auth، وبعدها نربط ملفه الوظيفي بالقسم والصلاحيات.</p><a className="primary-btn full" href="https://supabase.com/dashboard/project/nrpyyggfqhicddphvmco/auth/users" target="_blank" rel="noreferrer">فتح إدارة حسابات المستخدمين</a></div></Modal>}
     {showTask&&<Modal title="إنشاء مهمة جديدة" close={()=>setShowTask(false)}><form onSubmit={addTask}><label>عنوان المهمة *</label><input name="title" required placeholder="اكتب عنوان المهمة"/><label>تفاصيل المهمة</label><textarea name="description" rows="4" placeholder="اكتب تفاصيل التكليف..."/><label>إسناد إلى موظف</label><select name="assigned_to" defaultValue=""><option value="">بدون إسناد حالياً</option>{team.filter(p=>p.active!==false).map(p=><option key={p.id} value={p.id}>{p.full_name||p.username} — {p.departments?.name||'بدون قسم'}</option>)}</select><label>تاريخ التسليم</label><input name="due_date" type="date"/><button className="primary-btn full">إنشاء المهمة</button></form></Modal>}
   </div>
 }
