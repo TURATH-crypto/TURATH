@@ -44,12 +44,7 @@ drop policy if exists "Users can view permitted profiles" on public.profiles;
 drop policy if exists "All staff can view team profiles" on public.profiles;
 create policy "All staff can view team profiles"
 on public.profiles for select to authenticated
-using (
-  exists (
-    select 1 from public.profiles me
-    where me.id = auth.uid() and me.active = true
-  )
-);
+using (auth.uid() is not null);
 
 -- Published work is visible to every active signed-in employee.
 drop policy if exists "Portfolio visible to signed-in users" on public.portfolio_items;
@@ -58,10 +53,6 @@ create policy "Active staff can view published portfolio"
 on public.portfolio_items for select to authenticated
 using (
   status = 'published'
-  and exists (
-    select 1 from public.profiles me
-    where me.id = auth.uid() and me.active = true
-  )
   or public.current_turath_role() in ('admin', 'manager')
 );
 
