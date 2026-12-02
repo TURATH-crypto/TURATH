@@ -1,6 +1,25 @@
 -- TURATH: repair administrator bootstrap and employee visibility.
 -- Safe to run repeatedly in Supabase SQL Editor.
 
+-- Ensure the required role columns and portfolio table exist.
+alter table public.profiles
+  add column if not exists full_name text,
+  add column if not exists username text,
+  add column if not exists role text not null default 'employee',
+  add column if not exists active boolean not null default true;
+
+create table if not exists public.portfolio_items (
+  id uuid primary key default gen_random_uuid(),
+  title text not null,
+  description text,
+  image_url text not null,
+  category text not null default 'عام',
+  price numeric(12,2),
+  status text not null default 'draft' check (status in ('draft','in_progress','published')),
+  created_by uuid references auth.users(id) on delete set null,
+  created_at timestamptz not null default now()
+);
+
 -- Ensure the two approved management accounts have active profiles and correct roles.
 insert into public.profiles (id, full_name, username, role, active)
 select
