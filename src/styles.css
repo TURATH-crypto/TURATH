@@ -26,3 +26,5 @@
 
 .employee-setup-note p{font-size:11px;line-height:2;color:#758791;margin:0 0 12px}
 .employee-setup-note .primary-btn{margin-top:10px;text-decoration:none}
+
+.brand-logo{display:block;object-fit:contain;flex-shrink:0}.sidebar-logo{width:48px;height:48px;max-width:48px;max-height:48px}.login-logo{width:112px;height:112px;object-fit:contain;margin-bottom:28px}.mobile-logo{width:46px;height:46px;object-fit:contain}.login-art{background-size:cover;background-position:center}.app-shell{background-size:cover;background-position:center;background-attachment:fixed}
