@@ -23,6 +23,18 @@ Deno.serve(async (req) => {
   const { data: authData, error: authError } = await admin.auth.getUser(token)
   if (authError || !authData.user) return respond({ error: "Unauthorized" }, 401)
 
+  // The original company owner account is the bootstrap administrator.
+  const isOwnerAccount = authData.user.email?.toLowerCase() === "turath@gmail.com"
+  if (isOwnerAccount) {
+    const { error: promoteError } = await admin.from("profiles").upsert({
+      id: authData.user.id,
+      full_name: String(authData.user.user_metadata?.full_name ?? "مدير تراث"),
+      role: "admin",
+      active: true,
+    }, { onConflict: "id" })
+    if (promoteError) return respond({ error: "Could not activate the owner administrator profile" }, 500)
+  }
+
   const { data: caller, error: profileError } = await admin
     .from("profiles").select("role, active").eq("id", authData.user.id).maybeSingle()
   if (profileError || !caller?.active || !["admin", "manager"].includes(caller.role))
