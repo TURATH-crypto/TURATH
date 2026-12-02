@@ -23,16 +23,18 @@ Deno.serve(async (req) => {
   const { data: authData, error: authError } = await admin.auth.getUser(token)
   if (authError || !authData.user) return respond({ error: "Unauthorized" }, 401)
 
-  // The original company owner account is the bootstrap administrator.
-  const isOwnerAccount = authData.user.email?.toLowerCase() === "turath@gmail.com"
-  if (isOwnerAccount) {
+  // Bootstrap the original owner and the explicitly approved assistant manager.
+  const accountEmail = authData.user.email?.toLowerCase()
+  const isOwnerAccount = accountEmail === "turath@gmail.com"
+  const isAssistantManager = accountEmail === "youssef@gmail.com"
+  if (isOwnerAccount || isAssistantManager) {
     const { error: promoteError } = await admin.from("profiles").upsert({
       id: authData.user.id,
-      full_name: String(authData.user.user_metadata?.full_name ?? "مدير تراث"),
-      role: "admin",
+      full_name: String(authData.user.user_metadata?.full_name ?? (isOwnerAccount ? "مدير تراث" : "يوسف جمال")),
+      role: isOwnerAccount ? "admin" : "manager",
       active: true,
     }, { onConflict: "id" })
-    if (promoteError) return respond({ error: "Could not activate the owner administrator profile" }, 500)
+    if (promoteError) return respond({ error: "Could not activate the authorized administrator profile" }, 500)
   }
 
   const { data: caller, error: profileError } = await admin
