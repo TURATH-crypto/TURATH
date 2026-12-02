@@ -275,7 +275,9 @@ function App() {
   if (loading) return <div className="loading-screen"><div className="brand-mark">ت</div><span>جارٍ تجهيز مساحة تراث...</span></div>
   if (!session) return <Login onLogin={setSession} logo={logo} background={background}/>
   const name = profile?.full_name || profile?.username || session.user.email
-  const isAdmin = profile?.role === 'admin' || profile?.role === 'manager'
+  // The original TURATH owner account is the permanent system administrator.
+  const isOwnerAccount = session.user.email?.toLowerCase() === 'turath@gmail.com'
+  const isAdmin = isOwnerAccount || profile?.role === 'admin' || profile?.role === 'manager'
 
   return <div className="app-shell" style={background ? {backgroundImage: "linear-gradient(rgba(244,246,248,.88),rgba(244,246,248,.88)),url(" + background + ")",backgroundSize:"cover",backgroundPosition:"center",backgroundAttachment:"fixed"} : undefined}>
     {mobileNav && <button className="scrim" onClick={()=>setMobileNav(false)} aria-label="إغلاق القائمة"/>}
