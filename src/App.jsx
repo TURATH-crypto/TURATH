@@ -69,6 +69,7 @@ function App() {
   const [team, setTeam] = useState([])
   const [departmentOptions, setDepartmentOptions] = useState([])
   const [employeeBusy, setEmployeeBusy] = useState(false)
+  const [portfolioBusy, setPortfolioBusy] = useState(false)
   const [portfolio, setPortfolio] = useState([])
   const [showPortfolio, setShowPortfolio] = useState(false)
   const [showEmployee, setShowEmployee] = useState(false)
@@ -222,14 +223,38 @@ function App() {
   async function addPortfolioItem(e) {
     e.preventDefault()
     const form = new FormData(e.currentTarget)
+    const imageFile = form.get('image_file')
+    if (!(imageFile instanceof File) || !imageFile.size) {
+      setNotice('اختار صورة من جهازك أولاً.')
+      return
+    }
+    setPortfolioBusy(true)
+    const safeName = imageFile.name.replace(/[^a-zA-Z0-9._-]/g, '-')
+    const imagePath = session.user.id + '/' + crypto.randomUUID() + '-' + safeName
+    const { error: uploadError } = await supabase.storage.from('portfolio').upload(imagePath, imageFile, {
+      cacheControl: '3600', upsert: false, contentType: imageFile.type
+    })
+    if (uploadError) {
+      setPortfolioBusy(false)
+      setNotice('تعذر رفع الصورة. تأكد من تنفيذ إعدادات معرض الصور في Supabase.')
+      return
+    }
+    const { data: publicData } = supabase.storage.from('portfolio').getPublicUrl(imagePath)
     const { error } = await supabase.from('portfolio_items').insert({
       title: form.get('title'), description: form.get('description') || null,
-      image_url: form.get('image_url'), category: form.get('category') || 'عام',
+      image_url: publicData.publicUrl, category: form.get('category') || 'عام',
       price: form.get('price') ? Number(form.get('price')) : null,
       status: form.get('status') || 'published', created_by: session.user.id
     })
-    if (error) setNotice('تعذر حفظ العمل. تأكد من تشغيل تحديث قاعدة البيانات.')
-    else { setShowPortfolio(false); setNotice('تمت إضافة العمل إلى معرض الأعمال'); refresh() }
+    if (error) {
+      await supabase.storage.from('portfolio').remove([imagePath])
+      setNotice('تم رفع الصورة لكن تعذر حفظ بيانات العمل. راجع صلاحيات جدول المعرض.')
+    } else {
+      setShowPortfolio(false)
+      setNotice('تم رفع الصورة وإضافة العمل إلى المعرض')
+      refresh()
+    }
+    setPortfolioBusy(false)
   }
 
 
@@ -284,7 +309,7 @@ function App() {
           <PageIntro title="أعمال التشطيبات" text="معرض مشروعات التشطيبات ومتابعة حالة التشغيل والنشر." action={isAdmin?()=>setShowPortfolio(true):null} actionText="إضافة عمل"/>
           <div className="portfolio-intro"><div><span className="eyebrow">TURATH FINISHING</span><h2>تشطيبات تراث.</h2><p>اعرض مشروعات التشطيبات وتابع حالة تشغيلها ونشرها.</p><div className="portfolio-hero-actions"><button className="portfolio-hero-btn" onClick={()=>setShowPortfolio(true)}><Plus size={16}/> إضافة عمل جديد</button><span>المعروض للجمهور: {portfolio.filter(x=>x.status==='published').length} أعمال</span></div></div><div className="portfolio-count"><b>{portfolio.filter(x=>x.status==='published').length}</b><span>عمل منشور</span></div></div>
           <div className="portfolio-grid">{portfolio.filter(x=>isAdmin || x.status==='published').map(item=><article className="portfolio-card" key={item.id}><div className="portfolio-image">{item.image_url?<img src={item.image_url} alt={item.title}/>:<div className="portfolio-placeholder"><ImageIcon size={32}/><span>TURATH</span></div>}<span className={'portfolio-badge '+(item.status==='published'?'published':'')}>{item.status==='published'?'منشور':item.status==='in_progress'?'قيد التشغيل':'مسودة'}</span></div><div className="portfolio-card-body"><small>{item.category||'أعمال تراث'}</small><h3>{item.title}</h3><p>{item.description||'تفاصيل العمل قريباً.'}</p>{item.price!=null&&<strong>{Number(item.price).toLocaleString('ar-EG')} جنيه</strong>}{isAdmin&&<div className="portfolio-ops"><span>حالة العمل</span><select value={item.status} onChange={e=>updatePortfolioStatus(item,e.target.value)}><option value="draft">مسودة</option><option value="in_progress">قيد التشغيل</option><option value="published">منشور بالمعرض</option></select>{item.status!=='published'&&<button type="button" className="publish-btn" onClick={()=>updatePortfolioStatus(item,'published')}>نشر الآن</button>}</div>}</div></article>)}</div>
-          {!portfolio.length&&<div className="panel"><Empty icon={ImageIcon} title="المعرض لسه فاضي" text="أضف أول مشروع بصورة ورابطها عشان يظهر هنا."/></div>}
+          {!portfolio.length&&<div className="panel"><Empty icon={ImageIcon} title="المعرض لسه فاضي" text="أضف أول مشروع وارفع صورته من جهازك عشان يظهر هنا."/></div>}
           {!isAdmin&&<p className="portfolio-view-note">أنت بتشاهد الأعمال المنشورة فقط.</p>}
         </>}
         {page==='team' && <><PageIntro title="فريق العمل" text="إدارة حسابات الموظفين وتوزيعهم على أقسام الشركة." action={isAdmin?()=>setShowEmployee(true):null} actionText="إضافة موظف"/><div className="team-grid">{team.map(p=><div className="team-card" key={p.id}><div className="avatar large">{(p.full_name||p.username||'?').charAt(0)}</div><b>{p.full_name||p.username||'موظف'}</b><span>{p.job_title||'عضو فريق'}</span><small>{p.departments?.name||'لم يحدد القسم'}</small><i className={p.active===false?'status inactive':'status'}>{p.active===false?'غير نشط':'نشط'}</i></div>)}</div>{!team.length&&<div className="panel"><Empty icon={Users} title="لا يوجد موظفون ظاهرون" text="ستظهر حسابات الفريق هنا بعد ربط ملفات الموظفين." /></div>}</>}
@@ -293,7 +318,7 @@ function App() {
       <footer className="app-footer"><span>© TURATH GROUP</span><span>مساحة عمل موحدة لإدارة الشركة</span></footer>
     </main>
     {showCustomer&&<Modal title="إضافة عميل جديد" close={()=>setShowCustomer(false)}><form onSubmit={addCustomer}><label>اسم العميل *</label><input name="name" required placeholder="الاسم بالكامل"/><label>رقم الهاتف</label><input name="phone" placeholder="01xxxxxxxxx" dir="ltr"/><label>البريد الإلكتروني</label><input name="email" type="email" placeholder="name@email.com" dir="ltr"/><label>ملاحظات</label><textarea name="notes" rows="3" placeholder="تفاصيل إضافية عن العميل"/><button className="primary-btn full">حفظ العميل</button></form></Modal>}
-    {showPortfolio&&<Modal title="إضافة عمل للمعرض" close={()=>setShowPortfolio(false)}><form onSubmit={addPortfolioItem}><label>اسم العمل / المنتج *</label><input name="title" required placeholder="مثال: مشروع فيلا النخيل"/><label>رابط الصورة *</label><input name="image_url" type="url" required placeholder="https://..." dir="ltr"/><label>التصنيف</label><input name="category" placeholder="تشطيبات، تصميم داخلي..." defaultValue="التشطيبات"/><label>وصف مختصر</label><textarea name="description" rows="3" placeholder="اكتب نبذة عن العمل..."/><label>السعر (اختياري)</label><input name="price" type="number" min="0" placeholder="0"/><label>حالة العمل عند الحفظ</label><select name="status" defaultValue="published"><option value="published">نشر في المعرض الآن</option><option value="in_progress">قيد التشغيل — غير منشور</option><option value="draft">حفظ كمسودة</option></select><button className="primary-btn full">حفظ ونشر العمل</button></form></Modal>}
+    {showPortfolio&&<Modal title="إضافة عمل للمعرض" close={()=>!portfolioBusy&&setShowPortfolio(false)}><form onSubmit={addPortfolioItem}><label>اسم العمل / المنتج *</label><input name="title" required placeholder="مثال: مشروع فيلا النخيل"/><label>صورة العمل من جهازك *</label><input name="image_file" type="file" accept="image/*" required/><small className="muted">اختار صورة JPG أو PNG أو WebP.</small><label>التصنيف</label><input name="category" placeholder="تشطيبات، تصميم داخلي..." defaultValue="التشطيبات"/><label>وصف مختصر</label><textarea name="description" rows="3" placeholder="اكتب نبذة عن العمل..."/><label>السعر (اختياري)</label><input name="price" type="number" min="0" placeholder="0"/><label>حالة العمل عند الحفظ</label><select name="status" defaultValue="published"><option value="published">نشر في المعرض الآن</option><option value="in_progress">قيد التشغيل — غير منشور</option><option value="draft">حفظ كمسودة</option></select><button className="primary-btn full" disabled={portfolioBusy}>{portfolioBusy?'جارٍ رفع الصورة والحفظ...':'رفع الصورة وحفظ العمل'}</button></form></Modal>}
     {showEmployee&&<Modal title="إضافة موظف جديد" close={()=>!employeeBusy&&setShowEmployee(false)}><form onSubmit={addEmployee}><label>اسم الموظف بالكامل *</label><input name="full_name" required placeholder="اسم الموظف"/><label>البريد الإلكتروني *</label><input name="email" type="email" required placeholder="employee@email.com" dir="ltr"/><label>كلمة المرور المؤقتة *</label><input name="password" type="password" minLength="8" required placeholder="8 أحرف على الأقل" dir="ltr"/><label>اسم المستخدم</label><input name="username" placeholder="اسم المستخدم" dir="ltr"/><label>المسمى الوظيفي</label><input name="job_title" placeholder="مثال: مهندس تشطيبات"/><label>القسم</label><select name="department_id" defaultValue=""><option value="">بدون قسم</option>{departmentOptions.map(d=><option key={d.id} value={d.id}>{d.name}</option>)}</select><button className="primary-btn full" disabled={employeeBusy}>{employeeBusy?'جارٍ إنشاء الحساب...':'إنشاء حساب الموظف'}</button></form></Modal>}
     {showTask&&<Modal title="إنشاء مهمة جديدة" close={()=>setShowTask(false)}><form onSubmit={addTask}><label>عنوان المهمة *</label><input name="title" required placeholder="اكتب عنوان المهمة"/><label>تفاصيل المهمة</label><textarea name="description" rows="4" placeholder="اكتب تفاصيل التكليف..."/><label>إسناد إلى موظف</label><select name="assigned_to" defaultValue=""><option value="">بدون إسناد حالياً</option>{team.filter(p=>p.active!==false).map(p=><option key={p.id} value={p.id}>{p.full_name||p.username} — {p.departments?.name||'بدون قسم'}</option>)}</select><label>تاريخ التسليم</label><input name="due_date" type="date"/><button className="primary-btn full">إنشاء المهمة</button></form></Modal>}
   </div>
