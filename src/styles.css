@@ -23,3 +23,6 @@
 .portfolio-card{box-shadow:0 5px 20px #29465708}
 .portfolio-card-body{min-height:190px}
 @media(max-width:600px){.portfolio-hero-actions{align-items:flex-start;flex-direction:column;gap:9px}.portfolio-hero-btn{width:100%;justify-content:center}}
+
+.employee-setup-note p{font-size:11px;line-height:2;color:#758791;margin:0 0 12px}
+.employee-setup-note .primary-btn{margin-top:10px;text-decoration:none}
