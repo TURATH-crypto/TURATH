@@ -16,7 +16,7 @@ const navItems = [
   { id: 'settings', label: 'الإعدادات', icon: Settings }
 ]
 
-function Login({ onLogin }) {
+function Login({ onLogin, logo, background }) {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [busy, setBusy] = useState(false)
@@ -31,8 +31,8 @@ function Login({ onLogin }) {
     else onLogin(data.session)
   }
   return <main className="login-shell">
-    <section className="login-art">
-      <div className="brand-mark">ت</div>
+    <section className="login-art" style={background ? {backgroundImage: "linear-gradient(145deg,rgba(24,57,79,.88),rgba(43,96,123,.82)),url(" + background + ")"} : undefined}>
+      {logo ? <img className="brand-logo login-logo" src={logo} alt="شعار تراث"/> : <div className="brand-mark">ت</div>}
       <span className="eyebrow">TURATH GROUP</span>
       <h1>كل أعمالك،<br/><em>في مساحة واحدة.</em></h1>
       <p>منصة تراث لإدارة فرق العمل والعملاء والمشروعات، بوضوح وترابط.</p>
@@ -41,7 +41,7 @@ function Login({ onLogin }) {
     </section>
     <section className="login-panel">
       <div className="login-box">
-        <div className="mobile-brand"><div className="brand-mark">ت</div><b>TURATH</b></div>
+        <div className="mobile-brand">{logo ? <img className="brand-logo mobile-logo" src={logo} alt="شعار تراث"/> : <div className="brand-mark">ت</div>}<b>TURATH</b></div>
         <span className="eyebrow">مرحباً بعودتك</span>
         <h2>تسجيل الدخول</h2>
         <p className="muted">أدخل بيانات حساب العمل للمتابعة إلى مساحة تراث.</p>
@@ -80,6 +80,8 @@ function App() {
   const [mobileNav, setMobileNav] = useState(false)
   const [logo, setLogo] = useState(localStorage.getItem('turath-logo') || '')
   const [logoName, setLogoName] = useState('')
+  const [background, setBackground] = useState(localStorage.getItem('turath-background') || '')
+  const [backgroundName, setBackgroundName] = useState('')
 
   useEffect(() => {
     if (!supabase) { setLoading(false); return }
@@ -131,6 +133,29 @@ function App() {
     if (file.size > 2 * 1024 * 1024) { setNotice('حجم الشعار لازم يكون أقل من 2 ميجابايت.'); return }
     const reader = new FileReader()
     reader.onload = () => { setLogo(String(reader.result || '')); setLogoName(file.name) }
+    reader.readAsDataURL(file)
+  }
+
+
+  function handleBackgroundUpload(e) {
+    const file = e.target.files?.[0]
+    if (!file) return
+    if (!file.type.startsWith('image/')) { setNotice('اختار صورة خلفية صحيحة.'); return }
+    if (file.size > 8 * 1024 * 1024) { setNotice('حجم صورة الخلفية لازم يكون أقل من 8 ميجابايت.'); return }
+    const reader = new FileReader()
+    reader.onload = () => {
+      const image = new Image()
+      image.onload = () => {
+        const scale = Math.min(1, 1920 / Math.max(image.width, image.height))
+        const canvas = document.createElement('canvas')
+        canvas.width = Math.round(image.width * scale)
+        canvas.height = Math.round(image.height * scale)
+        canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height)
+        setBackground(canvas.toDataURL('image/jpeg', 0.76))
+        setBackgroundName(file.name)
+      }
+      image.src = String(reader.result || '')
+    }
     reader.readAsDataURL(file)
   }
 
@@ -223,14 +248,14 @@ function App() {
   const filteredCustomers = useMemo(() => customers.filter(x => [x.name,x.phone,x.email].filter(Boolean).join(' ').toLowerCase().includes(search.toLowerCase())), [customers,search])
   const filteredTasks = useMemo(() => tasks.filter(x => [x.title,x.description,x.status].filter(Boolean).join(' ').toLowerCase().includes(search.toLowerCase())), [tasks,search])
   if (loading) return <div className="loading-screen"><div className="brand-mark">ت</div><span>جارٍ تجهيز مساحة تراث...</span></div>
-  if (!session) return <Login onLogin={setSession}/>
+  if (!session) return <Login onLogin={setSession} logo={logo} background={background}/>
   const name = profile?.full_name || profile?.username || session.user.email
   const isAdmin = profile?.role === 'admin' || profile?.role === 'manager'
 
-  return <div className="app-shell">
+  return <div className="app-shell" style={background ? {backgroundImage: "linear-gradient(rgba(244,246,248,.88),rgba(244,246,248,.88)),url(" + background + ")",backgroundSize:"cover",backgroundPosition:"center",backgroundAttachment:"fixed"} : undefined}>
     {mobileNav && <button className="scrim" onClick={()=>setMobileNav(false)} aria-label="إغلاق القائمة"/>}
     <aside className={mobileNav ? 'sidebar open' : 'sidebar'}>
-      <div className="side-brand"><div className="brand-mark small">ت</div><div><b>TURATH</b><small>GROUP WORKSPACE</small></div><button className="close-nav" onClick={()=>setMobileNav(false)}><X/></button></div>
+      <div className="side-brand">{logo ? <img className="brand-logo sidebar-logo" src={logo} alt="شعار تراث"/> : <div className="brand-mark small">ت</div>}<div><b>TURATH</b><small>GROUP WORKSPACE</small></div><button className="close-nav" onClick={()=>setMobileNav(false)}><X/></button></div>
       <div className="workspace-label">مساحة العمل</div>
       <nav>{navItems.map(item => <button key={item.id} className={page===item.id?'nav-item active':'nav-item'} onClick={()=>{setPage(item.id);setMobileNav(false);setSearch('')}}><item.icon size={19}/><span>{item.label}</span>{item.id==='tasks' && tasks.length>0 && <small>{tasks.length}</small>}</button>)}</nav>
       <div className="side-bottom"><div className="side-help"><div className="help-icon"><Building2 size={18}/></div><b>تراث جروب</b><p>مساحة موحدة لإدارة أعمالك.</p></div><button className="logout-btn" onClick={logout}><LogOut size={17}/> تسجيل الخروج</button></div>
@@ -263,7 +288,7 @@ function App() {
           {!isAdmin&&<p className="portfolio-view-note">أنت بتشاهد الأعمال المنشورة فقط.</p>}
         </>}
         {page==='team' && <><PageIntro title="فريق العمل" text="إدارة حسابات الموظفين وتوزيعهم على أقسام الشركة." action={isAdmin?()=>setShowEmployee(true):null} actionText="إضافة موظف"/><div className="team-grid">{team.map(p=><div className="team-card" key={p.id}><div className="avatar large">{(p.full_name||p.username||'?').charAt(0)}</div><b>{p.full_name||p.username||'موظف'}</b><span>{p.job_title||'عضو فريق'}</span><small>{p.departments?.name||'لم يحدد القسم'}</small><i className={p.active===false?'status inactive':'status'}>{p.active===false?'غير نشط':'نشط'}</i></div>)}</div>{!team.length&&<div className="panel"><Empty icon={Users} title="لا يوجد موظفون ظاهرون" text="ستظهر حسابات الفريق هنا بعد ربط ملفات الموظفين." /></div>}</>}
-        {page==='settings' && <><PageIntro title="إعدادات النظام" text="إعدادات مساحة العمل والهوية البصرية."/><div className="settings-grid"><div className="panel settings-card"><div className="settings-icon"><Building2/></div><h3>هوية الشركة</h3><p>ارفع ملف الشعار من جهازك ليظهر في مساحة العمل على هذا الجهاز.</p><label>ملف الشعار (PNG أو JPG، حتى 2 ميجابايت)</label><input type="file" accept="image/*" onChange={handleLogoUpload}/>{logoName&&<small>{logoName}</small>}{logo&&<img src={logo} alt="معاينة الشعار" style={{maxWidth:140,maxHeight:100,objectFit:'contain',margin:'12px 0'}}/>}<button className="primary-btn" onClick={()=>{if(!logo)return setNotice('اختار ملف الشعار أولاً.');localStorage.setItem('turath-logo',logo);setNotice('تم حفظ الشعار على هذا الجهاز')}}>حفظ الشعار</button></div><div className="panel settings-card"><div className="settings-icon"><ShieldCheck/></div><h3>الأمان والجلسات</h3><p>يتم إنهاء جلسة الدخول تلقائياً بعد خمس ساعات من تسجيل الدخول على هذا الجهاز.</p><div className="security-line"><span>مدة الجلسة</span><b>5 ساعات</b></div><div className="security-line"><span>المستخدم الحالي</span><b>{session.user.email}</b></div><div className="security-line"><span>مستوى الصلاحية</span><b>{isAdmin?'إدارة':'موظف'}</b></div></div></div></>}
+        {page==='settings' && <><PageIntro title="إعدادات النظام" text="إعدادات مساحة العمل والهوية البصرية."/><div className="settings-grid"><div className="panel settings-card"><div className="settings-icon"><Building2/></div><h3>هوية الشركة</h3><p>ارفع الشعار والخلفية من جهازك، وسيظهرا في واجهة النظام على هذا الجهاز.</p><label>ملف الشعار (PNG أو JPG، حتى 2 ميجابايت)</label><input type="file" accept="image/*" onChange={handleLogoUpload}/>{logoName&&<small>{logoName}</small>}{logo&&<img src={logo} alt="معاينة الشعار" style={{maxWidth:140,maxHeight:100,objectFit:'contain',margin:'12px 0'}}/>}<label>صورة خلفية النظام (حتى 8 ميجابايت)</label><input type="file" accept="image/*" onChange={handleBackgroundUpload}/>{backgroundName&&<small>{backgroundName}</small>}{background&&<img src={background} alt="معاينة الخلفية" style={{width:'100%',maxHeight:130,objectFit:'cover',borderRadius:10,margin:'12px 0'}}/>}<button className="primary-btn" onClick={()=>{if(logo)localStorage.setItem('turath-logo',logo);if(background)localStorage.setItem('turath-background',background);setNotice('تم حفظ الشعار والخلفية على هذا الجهاز')}}>حفظ الهوية والخلفية</button><button type="button" className="text-btn" onClick={()=>{localStorage.removeItem('turath-background');setBackground('');setBackgroundName('');setNotice('تمت إزالة الخلفية')}}>إزالة الخلفية</button></div><div className="panel settings-card"><div className="settings-icon"><ShieldCheck/></div><h3>الأمان والجلسات</h3><p>يتم إنهاء جلسة الدخول تلقائياً بعد خمس ساعات من تسجيل الدخول على هذا الجهاز.</p><div className="security-line"><span>مدة الجلسة</span><b>5 ساعات</b></div><div className="security-line"><span>المستخدم الحالي</span><b>{session.user.email}</b></div><div className="security-line"><span>مستوى الصلاحية</span><b>{isAdmin?'إدارة':'موظف'}</b></div></div></div></>}
       </div>
       <footer className="app-footer"><span>© TURATH GROUP</span><span>مساحة عمل موحدة لإدارة الشركة</span></footer>
     </main>
