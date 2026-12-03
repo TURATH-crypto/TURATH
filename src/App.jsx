@@ -167,6 +167,7 @@ function App() {
       supabase.from('profiles').select('id,full_name,username,job_title,role,active,departments(name)').limit(100),
       supabase.from('portfolio_items').select('*').order('created_at',{ascending:false}).limit(100)
     ])
+    if (p.error) throw new Error('تم إنشاء الحساب، لكن تعذر تحميل قائمة الموظفين: ' + p.error.message)
     setCustomers(c.data || []); setTasks(t.data || []); setTeam(p.data || []); setPortfolio(items.data || [])
   }
   async function logout() { sessionStorage.removeItem('turath-session-start'); await supabase.auth.signOut() }
@@ -212,10 +213,16 @@ function App() {
       setNotice(data?.error || error?.message || 'تعذر إنشاء حساب الموظف. تأكد من نشر الدالة وصلاحياتك.')
       return
     }
-    await refresh()
+    const newEmployee = { id: data.id, full_name: employee.full_name, username: employee.email, role: 'employee', active: true }
+    setTeam(current => [newEmployee, ...current.filter(p => p.id !== data.id)])
+    try {
+      await refresh()
+      setNotice('تم إنشاء حساب الموظف بنجاح، وظهر في قائمة الفريق.')
+    } catch (refreshError) {
+      setNotice('الحساب اتعمل بنجاح، لكن تعذر تحديث قائمة الفريق. ' + refreshError.message)
+    }
     setEmployeeBusy(false)
     setShowEmployee(false)
-    setNotice('تم إنشاء حساب الموظف بنجاح، وتم تحديث قائمة الفريق.')
   }
 
   async function addPortfolioItem(e) {
