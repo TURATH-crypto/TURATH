@@ -176,7 +176,18 @@ function App() {
     if (propertiesResult.error) throw new Error('تعذر تحميل بيانات العقارات: ' + propertiesResult.error.message)
     setCustomers(c.data || []); setProperties(propertiesResult.data || []); setTasks(t.data || []); setTeam(p.data || []); setPortfolio(items.data || [])
   }
-  async function logout() { sessionStorage.removeItem('turath-session-start'); await supabase.auth.signOut() }
+  async function logout() {
+    try {
+      const { error } = await supabase.auth.signOut({ scope: 'local' })
+      if (error) { setNotice('تعذر تسجيل الخروج: ' + error.message); return }
+      sessionStorage.removeItem('turath-session-start')
+      setSession(null)
+      setProfile(null)
+      setPage('portfolio')
+    } catch (error) {
+      setNotice('تعذر تسجيل الخروج. حاول مرة أخرى: ' + (error?.message || 'خطأ غير معروف'))
+    }
+  }
   async function addCustomer(e) {
     e.preventDefault()
     const form = new FormData(e.currentTarget)
@@ -232,10 +243,20 @@ function App() {
       return
     }
     setEmployeeBusy(true)
-    const { data, error } = await supabase.functions.invoke('create-employee', { body: employee })
-    if (error || data?.error) {
+    let result
+    try {
+      result = await supabase.functions.invoke('create-employee', { body: employee })
+    } catch (invokeError) {
       setEmployeeBusy(false)
-      setNotice(data?.error || error?.message || 'تعذر إنشاء حساب الموظف. تأكد من نشر الدالة وصلاحياتك.')
+      setNotice('فشل الاتصال بخدمة إنشاء الموظفين: ' + (invokeError?.message || 'تعذر الوصول إلى الخادم'))
+      return
+    }
+    const { data, error } = result
+    if (error || data?.error) {
+      let detail = error?.message || ''
+      try { if (error?.context) detail += ' — ' + await error.context.clone().text() } catch {}
+      setEmployeeBusy(false)
+      setNotice(data?.error || detail || 'تعذر إنشاء حساب الموظف. تحقق من نشر الدالة وصلاحياتك.')
       return
     }
     const newEmployee = { id: data.id, full_name: employee.full_name, username: employee.email, role: 'employee', active: true }
