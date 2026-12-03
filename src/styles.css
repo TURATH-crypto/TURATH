@@ -28,3 +28,37 @@
 .employee-setup-note .primary-btn{margin-top:10px;text-decoration:none}
 
 .brand-logo{display:block;object-fit:contain;flex-shrink:0}.sidebar-logo{width:48px;height:48px;max-width:48px;max-height:48px}.login-logo{width:112px;height:112px;object-fit:contain;margin-bottom:28px}.mobile-logo{width:46px;height:46px;object-fit:contain}.login-art{background-size:cover;background-position:center}.app-shell{background-size:cover;background-position:center;background-attachment:fixed}
+
+
+/* Immersive product showcase inspired by the supplied travel reference */
+.portfolio-travel-hero{min-height:500px;position:relative;overflow:hidden;border-radius:20px;margin:2px 0 32px;padding:42px 38px 58px;color:#fff;background:radial-gradient(circle at 78% 45%,#547181 0,#263f4d 38%,#111e28 100%);background-size:cover;background-position:center;display:grid;grid-template-columns:minmax(230px,.8fr) minmax(0,1.35fr);align-items:center;gap:20px;isolation:isolate}
+.portfolio-travel-hero:before{content:"";position:absolute;inset:0;background:linear-gradient(0deg,rgba(8,18,26,.65),transparent 35%);z-index:-1}
+.portfolio-travel-copy{position:relative;z-index:2;max-width:340px}
+.portfolio-travel-copy .eyebrow{color:#e2c58e;letter-spacing:2px}
+.portfolio-travel-copy h1{font-size:clamp(30px,3.2vw,46px);line-height:1.35;margin:18px 0 12px;color:#fff}
+.portfolio-travel-copy h1 em{font-style:normal;color:#e6c991}
+.portfolio-travel-copy p{font-size:12px;line-height:2;color:#e2e6e8;max-width:310px}
+.portfolio-travel-copy .portfolio-hero-btn{background:#d8b77b;color:#1c2a32;border:0}
+.portfolio-travel-copy .portfolio-hero-actions>span{color:#e1e4e5}
+.portfolio-travel-stage{height:355px;position:relative;display:flex;align-items:center;justify-content:center;perspective:1100px}
+.portfolio-float-card{position:absolute;width:clamp(112px,13vw,165px);height:255px;border:1px solid #ffffff8c;border-radius:15px;overflow:hidden;background:#1c2d38;box-shadow:0 18px 42px #0007;cursor:pointer;transition:transform .25s,filter .25s}
+.portfolio-float-card:hover{transform:translateY(-12px) scale(1.04)!important;z-index:8;filter:brightness(1.08)}
+.portfolio-float-card .portfolio-float-image,.portfolio-float-card img{width:100%;height:100%;object-fit:cover;display:block}
+.portfolio-float-card:after{content:"";position:absolute;inset:35% 0 0;background:linear-gradient(transparent,rgba(5,13,19,.92))}
+.portfolio-float-caption{position:absolute;z-index:1;bottom:13px;right:12px;left:10px;text-align:right}
+.portfolio-float-caption small,.portfolio-float-caption b{display:block;color:#fff;text-shadow:0 1px 5px #000}
+.portfolio-float-caption small{font-size:8px;color:#e5c994;margin-bottom:4px}
+.portfolio-float-caption b{font-size:11px;line-height:1.5}
+.portfolio-float-card.float-0{transform:translateX(205px) rotateY(-17deg) scale(.82);z-index:1;opacity:.8}
+.portfolio-float-card.float-1{transform:translateX(105px) rotateY(-12deg) scale(.92);z-index:2}
+.portfolio-float-card.float-2{transform:translateY(-5px) scale(1.08);z-index:4;width:clamp(130px,15vw,190px);height:290px}
+.portfolio-float-card.float-3{transform:translateX(-112px) rotateY(12deg) scale(.92);z-index:2}
+.portfolio-float-card.float-4{transform:translateX(-210px) rotateY(17deg) scale(.82);z-index:1;opacity:.8}
+.portfolio-stage-empty{width:190px;height:270px;border:1px solid #ffffff60;border-radius:18px;background:#ffffff12;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;color:#e4d0a8}
+.portfolio-stage-empty span{font-size:11px}
+.portfolio-travel-bottom{position:absolute;bottom:0;left:0;right:0;padding:15px 25px;border-top:1px solid #ffffff38;display:flex;justify-content:space-between;gap:12px;color:#e7e8e7;font-size:9px;letter-spacing:1px}
+.portfolio-products-heading{display:flex;align-items:center;justify-content:space-between;gap:15px;margin:0 0 17px}
+.portfolio-products-heading h2{font-size:20px;color:#2b4352;margin:5px 0}
+.portfolio-products-heading p{font-size:10px;color:#8998a1;margin:0}
+@media(max-width:900px){.portfolio-travel-hero{grid-template-columns:1fr;gap:0;padding:30px 25px 55px}.portfolio-travel-copy{max-width:100%}.portfolio-travel-copy p{max-width:430px}.portfolio-travel-stage{height:300px;margin-top:8px}.portfolio-float-card{height:220px}.portfolio-float-card.float-2{height:255px}}
+@media(max-width:600px){.portfolio-travel-hero{padding:25px 17px 52px;border-radius:15px;min-height:620px}.portfolio-travel-copy h1{font-size:31px}.portfolio-travel-stage{height:285px;overflow:visible}.portfolio-float-card{width:105px;height:205px}.portfolio-float-card.float-0{transform:translateX(130px) rotateY(-15deg) scale(.78)}.portfolio-float-card.float-1{transform:translateX(67px) rotateY(-10deg) scale(.9)}.portfolio-float-card.float-2{width:125px;height:235px}.portfolio-float-card.float-3{transform:translateX(-67px) rotateY(10deg) scale(.9)}.portfolio-float-card.float-4{transform:translateX(-130px) rotateY(15deg) scale(.78)}.portfolio-travel-bottom{padding:12px 13px;font-size:7px}.portfolio-products-heading{align-items:flex-start}.portfolio-products-heading h2{font-size:17px}.portfolio-products-heading .primary-btn{white-space:nowrap;padding:9px 10px;font-size:9px}}
