@@ -11,6 +11,7 @@ const navItems = [
   { id: 'portfolio', label: 'أعمال التشطيبات', icon: ImageIcon },
   { id: 'home', label: 'لوحة المتابعة', icon: LayoutDashboard },
   { id: 'customers', label: 'العملاء', icon: Users },
+  { id: 'properties', label: 'العقارات', icon: Building2 },
   { id: 'tasks', label: 'المهام والتكليفات', icon: ClipboardList },
   { id: 'team', label: 'فريق العمل', icon: UserRound },
   { id: 'settings', label: 'الإعدادات', icon: Settings }
@@ -65,6 +66,7 @@ function App() {
   const [profile, setProfile] = useState(null)
   const [page, setPage] = useState('portfolio')
   const [customers, setCustomers] = useState([])
+  const [properties, setProperties] = useState([])
   const [tasks, setTasks] = useState([])
   const [team, setTeam] = useState([])
   const [departmentOptions, setDepartmentOptions] = useState([])
@@ -77,6 +79,7 @@ function App() {
   const [notice, setNotice] = useState('')
   const [search, setSearch] = useState('')
   const [showCustomer, setShowCustomer] = useState(false)
+  const [showProperty, setShowProperty] = useState(false)
   const [showTask, setShowTask] = useState(false)
   const [mobileNav, setMobileNav] = useState(false)
   const [logo, setLogo] = useState(localStorage.getItem('turath-logo') || '')
@@ -104,15 +107,16 @@ function App() {
     async function load() {
       const { data } = await supabase.from('profiles').select('id, full_name, username, role, job_title, active, department_id, departments(name)').eq('id', session.user.id).maybeSingle()
       if (active) setProfile(data || { full_name: session.user.email, role: 'employee' })
-      const [c, t, p, items, depts] = await Promise.all([
+      const [c, propertiesResult, t, p, items, depts] = await Promise.all([
         supabase.from('customers').select('*').order('created_at', {ascending:false}).limit(100),
+        supabase.from('properties').select('*').order('created_at', {ascending:false}).limit(200),
         supabase.from('tasks').select('*').order('created_at', {ascending:false}).limit(100),
         supabase.from('profiles').select('id,full_name,username,job_title,role,active,departments(name)').limit(100),
         supabase.from('portfolio_items').select('*').order('created_at',{ascending:false}).limit(100),
         supabase.from('departments').select('id,name').order('name')
       ])
       if (!active) return
-      setCustomers(c.data || []); setTasks(t.data || []); setTeam(p.data || []); setPortfolio(items.data || []); setDepartmentOptions(depts.data || [])
+      setCustomers(c.data || []); setProperties(propertiesResult.data || []); setTasks(t.data || []); setTeam(p.data || []); setPortfolio(items.data || []); setDepartmentOptions(depts.data || [])
     }
     load()
     return () => { active = false }
@@ -161,14 +165,16 @@ function App() {
   }
 
   async function refresh() {
-    const [c,t,p,items] = await Promise.all([
+    const [c,propertiesResult,t,p,items] = await Promise.all([
       supabase.from('customers').select('*').order('created_at',{ascending:false}).limit(100),
+      supabase.from('properties').select('*').order('created_at',{ascending:false}).limit(200),
       supabase.from('tasks').select('*').order('created_at',{ascending:false}).limit(100),
       supabase.from('profiles').select('id,full_name,username,job_title,role,active,departments(name)').limit(100),
       supabase.from('portfolio_items').select('*').order('created_at',{ascending:false}).limit(100)
     ])
     if (p.error) throw new Error('تم إنشاء الحساب، لكن تعذر تحميل قائمة الموظفين: ' + p.error.message)
-    setCustomers(c.data || []); setTasks(t.data || []); setTeam(p.data || []); setPortfolio(items.data || [])
+    if (propertiesResult.error) throw new Error('تعذر تحميل بيانات العقارات: ' + propertiesResult.error.message)
+    setCustomers(c.data || []); setProperties(propertiesResult.data || []); setTasks(t.data || []); setTeam(p.data || []); setPortfolio(items.data || [])
   }
   async function logout() { sessionStorage.removeItem('turath-session-start'); await supabase.auth.signOut() }
   async function addCustomer(e) {
@@ -181,6 +187,22 @@ function App() {
     if (error) setNotice('لم نتمكن من حفظ العميل. راجع أعمدة جدول العملاء وسياسات الصلاحيات.')
     else { setShowCustomer(false); setNotice('تمت إضافة العميل بنجاح'); refresh() }
   }
+  async function addProperty(e) {
+    e.preventDefault()
+    const form = new FormData(e.currentTarget)
+    const { data, error } = await supabase.from('properties').insert({
+      plot_name: String(form.get('plot_name') || '').trim(),
+      plot_number: String(form.get('plot_number') || '').trim(),
+      address: String(form.get('address') || '').trim(),
+      required: String(form.get('required') || '').trim(),
+      created_by: session.user.id
+    }).select().single()
+    if (error) { setNotice('تعذر حفظ بيانات العقار: ' + error.message); return }
+    setProperties(current => [data, ...current])
+    setShowProperty(false)
+    setNotice('تم حفظ بيانات العقار بنجاح.')
+  }
+
   async function addTask(e) {
     e.preventDefault()
     const form = new FormData(e.currentTarget)
@@ -276,6 +298,7 @@ function App() {
   }
 
   const filteredCustomers = useMemo(() => customers.filter(x => [x.name,x.phone,x.email].filter(Boolean).join(' ').toLowerCase().includes(search.toLowerCase())), [customers,search])
+  const filteredProperties = useMemo(() => properties.filter(x => [x.plot_name,x.plot_number,x.address,x.required].filter(Boolean).join(' ').toLowerCase().includes(search.toLowerCase())), [properties,search])
   const filteredTasks = useMemo(() => tasks.filter(x => [x.title,x.description,x.status].filter(Boolean).join(' ').toLowerCase().includes(search.toLowerCase())), [tasks,search])
   if (loading) return <div className="loading-screen"><div className="brand-mark">ت</div><span>جارٍ تجهيز مساحة تراث...</span></div>
   if (!session) return <Login onLogin={setSession} logo={logo} background={background}/>
@@ -313,6 +336,7 @@ function App() {
           <section className="department-section"><div className="panel-head"><div><h3>قطاعات الشركة</h3><p>الأقسام الرئيسية في مساحة تراث</p></div></div><div className="department-grid"><Department icon={Building2} name="العقارات" desc="العملاء والفرص العقارية" color="blue"/><Department icon={Paintbrush} name="التشطيبات" desc="المشروعات والتنفيذ" color="sand"/><Department icon={Video} name="الميديا" desc="المحتوى والإنتاج الإبداعي" color="violet"/><Department icon={ShieldCheck} name="الإدارة" desc="الإشراف وإدارة الشركة" color="green"/></div></section>
         </>}
         {page==='customers' && <><PageIntro title="إدارة العملاء" text="سجل بيانات العملاء وتابع التواصل معهم." action={()=>setShowCustomer(true)} actionText="إضافة عميل"/><div className="toolbar"><div className="searchbox"><Search size={17}/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="ابحث بالاسم أو رقم الهاتف..."/></div><span className="result-count">{filteredCustomers.length} عميل</span></div><div className="panel table-panel"><div className="table-wrap"><table><thead><tr><th>اسم العميل</th><th>رقم الهاتف</th><th>البريد الإلكتروني</th><th>ملاحظات</th></tr></thead><tbody>{filteredCustomers.map(c=><tr key={c.id}><td><b>{c.name}</b></td><td dir="ltr">{c.phone||'—'}</td><td dir="ltr">{c.email||'—'}</td><td>{c.notes||'—'}</td></tr>)}</tbody></table>{!filteredCustomers.length&&<Empty icon={Users} title="لا توجد نتائج" text="أضف عميلاً جديداً أو غيّر كلمات البحث."/>}</div></div></>}
+        {page==='properties' && <><PageIntro title="قسم العقارات" text="سجل بيانات القطع العقارية والمطلوب لكل قطعة." action={()=>setShowProperty(true)} actionText="إضافة قطعة"/><div className="toolbar"><div className="searchbox"><Search size={17}/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="ابحث باسم القطعة أو رقمها أو العنوان..."/></div><span className="result-count">{filteredProperties.length} قطعة</span></div><div className="panel table-panel"><div className="table-wrap"><table><thead><tr><th>اسم القطعة</th><th>رقم القطعة</th><th>العنوان</th><th>المطلوب</th></tr></thead><tbody>{filteredProperties.map(item=><tr key={item.id}><td><b>{item.plot_name}</b></td><td>{item.plot_number||'—'}</td><td>{item.address||'—'}</td><td>{item.required||'—'}</td></tr>)}</tbody></table>{!filteredProperties.length&&<Empty icon={Building2} title="لا توجد قطع مسجلة" text="أضف أول قطعة عقارية لتظهر بياناتها هنا."/>}</div></div></>}
         {page==='tasks' && <><PageIntro title="المهام والتكليفات" text="أنشئ المهام وسجل متابعة تنفيذها." action={()=>setShowTask(true)} actionText="مهمة جديدة"/><div className="toolbar"><div className="searchbox"><Search size={17}/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="ابحث في المهام..."/></div><span className="result-count">{filteredTasks.length} مهمة</span></div><div className="task-list panel">{filteredTasks.map(t=><TaskRow key={t.id} task={t} large onStatusChange={status=>updateTaskStatus(t,status)}/>)}{!filteredTasks.length&&<Empty icon={ClipboardList} title="لا توجد مهام" text="ابدأ بإنشاء أول تكليف."/>}</div></>}
         {page==='portfolio' && <>
           <PageIntro title="أعمال التشطيبات" text="معرض مشروعات التشطيبات ومتابعة حالة التشغيل والنشر." action={isAdmin?()=>setShowPortfolio(true):null} actionText="إضافة عمل"/>
@@ -326,6 +350,7 @@ function App() {
       </div>
       <footer className="app-footer"><span>© TURATH GROUP</span><span>مساحة عمل موحدة لإدارة الشركة</span></footer>
     </main>
+    {showProperty&&<Modal title="إضافة بيانات قطعة عقارية" close={()=>setShowProperty(false)}><form onSubmit={addProperty}><label>اسم القطعة *</label><input name="plot_name" required placeholder="اسم القطعة أو المشروع"/><label>رقم القطعة</label><input name="plot_number" placeholder="رقم القطعة"/><label>العنوان</label><input name="address" placeholder="المنطقة والشارع والعنوان بالتفصيل"/><label>المطلوب</label><textarea name="required" rows="4" placeholder="اكتب المطلوب للقطعة..."/><button className="primary-btn full">حفظ بيانات القطعة</button></form></Modal>}
     {showCustomer&&<Modal title="إضافة عميل جديد" close={()=>setShowCustomer(false)}><form onSubmit={addCustomer}><label>اسم العميل *</label><input name="name" required placeholder="الاسم بالكامل"/><label>رقم الهاتف</label><input name="phone" placeholder="01xxxxxxxxx" dir="ltr"/><label>البريد الإلكتروني</label><input name="email" type="email" placeholder="name@email.com" dir="ltr"/><label>ملاحظات</label><textarea name="notes" rows="3" placeholder="تفاصيل إضافية عن العميل"/><button className="primary-btn full">حفظ العميل</button></form></Modal>}
     {showPortfolio&&<Modal title="إضافة عمل للمعرض" close={()=>!portfolioBusy&&setShowPortfolio(false)}><form onSubmit={addPortfolioItem}><label>اسم العمل / المنتج *</label><input name="title" required placeholder="مثال: مشروع فيلا النخيل"/><label>صورة العمل من جهازك *</label><input name="image_file" type="file" accept="image/*" required/><small className="muted">اختار صورة JPG أو PNG أو WebP.</small><label>التصنيف</label><input name="category" placeholder="تشطيبات، تصميم داخلي..." defaultValue="التشطيبات"/><label>وصف مختصر</label><textarea name="description" rows="3" placeholder="اكتب نبذة عن العمل..."/><label>السعر (اختياري)</label><input name="price" type="number" min="0" placeholder="0"/><label>حالة العمل عند الحفظ</label><select name="status" defaultValue="published"><option value="published">نشر في المعرض الآن</option><option value="in_progress">قيد التشغيل — غير منشور</option><option value="draft">حفظ كمسودة</option></select><button className="primary-btn full" disabled={portfolioBusy}>{portfolioBusy?'جارٍ رفع الصورة والحفظ...':'رفع الصورة وحفظ العمل'}</button></form></Modal>}
     {showEmployee&&<Modal title="إضافة موظف جديد" close={()=>!employeeBusy&&setShowEmployee(false)}><form onSubmit={addEmployee}><label>اسم الموظف *</label><input name="full_name" required placeholder="اسم الموظف"/><label>اسم المستخدم (البريد الإلكتروني) *</label><input name="email" type="email" required placeholder="employee@email.com" dir="ltr"/><label>كلمة المرور *</label><input name="password" type="password" minLength="8" required placeholder="8 أحرف على الأقل" dir="ltr"/><button className="primary-btn full" disabled={employeeBusy}>{employeeBusy?'جارٍ إنشاء الحساب...':'إضافة الموظف'}</button></form></Modal>}
