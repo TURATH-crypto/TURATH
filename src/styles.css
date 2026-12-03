@@ -62,3 +62,10 @@
 .portfolio-products-heading p{font-size:10px;color:#8998a1;margin:0}
 @media(max-width:900px){.portfolio-travel-hero{grid-template-columns:1fr;gap:0;padding:30px 25px 55px}.portfolio-travel-copy{max-width:100%}.portfolio-travel-copy p{max-width:430px}.portfolio-travel-stage{height:300px;margin-top:8px}.portfolio-float-card{height:220px}.portfolio-float-card.float-2{height:255px}}
 @media(max-width:600px){.portfolio-travel-hero{padding:25px 17px 52px;border-radius:15px;min-height:620px}.portfolio-travel-copy h1{font-size:31px}.portfolio-travel-stage{height:285px;overflow:visible}.portfolio-float-card{width:105px;height:205px}.portfolio-float-card.float-0{transform:translateX(130px) rotateY(-15deg) scale(.78)}.portfolio-float-card.float-1{transform:translateX(67px) rotateY(-10deg) scale(.9)}.portfolio-float-card.float-2{width:125px;height:235px}.portfolio-float-card.float-3{transform:translateX(-67px) rotateY(10deg) scale(.9)}.portfolio-float-card.float-4{transform:translateX(-130px) rotateY(15deg) scale(.78)}.portfolio-travel-bottom{padding:12px 13px;font-size:7px}.portfolio-products-heading{align-items:flex-start}.portfolio-products-heading h2{font-size:17px}.portfolio-products-heading .primary-btn{white-space:nowrap;padding:9px 10px;font-size:9px}}
+
+
+/* Keep the sidebar actions visible and the sign-out control unmistakable. */
+.sidebar nav{flex:1;min-height:0;overflow-y:auto;align-content:start}
+.side-bottom{flex-shrink:0;margin-top:auto;padding-top:12px;background:#fff}
+.logout-btn{min-height:46px;justify-content:center;border:1px solid #f0dddd;border-radius:10px;background:#fff7f7;color:#9b4f4f;font-weight:700;cursor:pointer}
+.logout-btn:hover{background:#fceeee;color:#873d3d}
