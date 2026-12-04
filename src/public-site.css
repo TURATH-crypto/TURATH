@@ -68,3 +68,5 @@
 .public-home-contact{background:#fbfaf7}
 .public-card-image>span{z-index:1}
 @media(max-width:600px){.public-ad-placeholder{margin:18px 5%;padding:22px;align-items:flex-start;flex-direction:column}.public-ad-placeholder b{font-size:16px}.public-site section[id]{scroll-margin-top:76px}}
+
+.public-team-section{padding:76px 8%;background:#f4f2ed}.public-team-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:16px;margin-top:28px}.public-team-card{background:#fff;border:1px solid #e7e2d8;padding:25px 18px;text-align:center;display:flex;align-items:center;flex-direction:column;gap:7px}.public-team-avatar{width:58px;height:58px;border-radius:50%;display:grid;place-items:center;background:#173b51;color:#d6bd8b;font-size:24px;font-weight:800;margin-bottom:8px}.public-team-card b{color:#193747;font-size:14px}.public-team-card span{color:#8b785b;font-size:11px}.public-team-card small{color:#8a969a;font-size:10px}@media(max-width:600px){.public-team-section{padding:48px 6%}.public-team-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
