@@ -339,7 +339,7 @@ function App() {
     const url = supabase.storage.from('portfolio').getPublicUrl(path).data.publicUrl
     const { error } = await supabase.from('portfolio_items').insert({
       title: form.get('title'), description: form.get('description') || null,
-      image_url: url, category: 'ميديا', media_type: file.type.startsWith('video/') ? 'video' : 'image', status: form.get('status') || 'published',
+      image_url: url, category: 'ميديا', status: form.get('status') || 'published',
       created_by: session.user.id
     })
     if (error) {
