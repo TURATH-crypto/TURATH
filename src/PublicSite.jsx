@@ -39,6 +39,7 @@ export default function PublicSite({ onLogin, logo, background }) {
   const shownProperties = properties.length ? properties.map(x=>({...x,kind:'property'})) : demoProperties
   const siteLogo = branding?.logo_url || logo
   const siteBackground = branding?.background_url || background
+  const visibleFinishingWorks = finishingWorks.filter(item => item.category !== 'ميديا')
   const heroAd = ads.find(x => x.placement === 'hero') || ads[0]
   const inlineAds = ads.filter(x => x.id !== heroAd?.id)
 
@@ -73,7 +74,7 @@ export default function PublicSite({ onLogin, logo, background }) {
     </header>
 
     <section className="public-hero" id="home">
-      <img className="public-hero-photo" src="https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?auto=format&fit=crop&w=2200&q=88" alt="مشروعات معمارية معاصرة"/>
+      <img className="public-hero-photo" src={siteBackground || "https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?auto=format&fit=crop&w=2200&q=88"} alt="مشروعات معمارية معاصرة"/>
       <div className="public-hero-shade"/>
       <div className="public-hero-content"><span className="public-kicker"><i/> TURATH DEVELOPMENT · REAL ESTATE & FINISHING</span>
         <h1>نصمم وننفذ.<br/><em>ونصنع مساحات.</em></h1>
@@ -87,7 +88,7 @@ export default function PublicSite({ onLogin, logo, background }) {
     <section className="public-intro-strip"><div><b>عقارات مختارة</b><span>بيع · إيجار · شراكة</span></div><div><b>تطوير عقاري</b><span>فرص مختارة وخدمات متكاملة</span></div><div><b>رؤية تراث</b><span>جودة تليق بطموحك</span></div></section>
     {heroAd ? <a className="public-ad-hero" href={heroAd.target_url || '#contact'} target={heroAd.target_url?'_blank':undefined} rel="noreferrer"><span className="public-ad-tag">مساحة إعلانية · برعاية</span>{heroAd.image_url&&<img src={heroAd.image_url} alt={heroAd.company_name}/>}<span className="public-ad-copy"><small>{heroAd.company_name}</small><b>{heroAd.title}</b><span>{heroAd.description}</span></span><span className="public-ad-arrow">↗</span></a> : <section className="public-ad-placeholder"><span>مساحة إعلانية متاحة</span><b>اعرض علامتك التجارية على منصة تراث</b><small>للاستفسار عن حجز المساحة الإعلانية تواصل مع إدارة الشركة.</small></section>}
 
-    <section className="public-listings public-finishing" id="finishing"><div className="public-section-head"><div><span className="public-kicker">INTERIOR FINISHING</span><h2>التشطيبات والتصميم الداخلي</h2><p>خدمات التصميم والتنفيذ والتشطيب من تراث.</p></div></div>{finishingWorks.length ? <div className="public-cards">{finishingWorks.filter(item=>item.category!=='ميديا').map((item,index)=><article className="public-card" key={item.id}><div className="public-card-image"><img src={item.image_url || demoProperties[0].image_url} alt={item.title}/><span>{item.category||'تشطيبات'}</span><b className="public-card-number">{String(index+1).padStart(2,'0')}</b></div><div className="public-card-body"><small>TURATH DEVELOPMENT</small><h3>{item.title}</h3><p>{item.description||'تفاصيل العمل متاحة عند التواصل.'}</p>{item.price&&<b className="public-price">{Number(item.price).toLocaleString('ar-EG')} جنيه</b>}</div></article>)}</div> : <div className="public-ad-placeholder"><span>خدمات التشطيبات</span><b>قريباً نعرض أحدث أعمال تراث في التشطيب والتصميم الداخلي</b><small>يمكنك التواصل معنا لطلب معاينة أو عرض سعر.</small><button className="public-primary" onClick={()=>jump('contact')}>اطلب عرض سعر ↗</button></div>}</section>
+    <section className="public-listings public-finishing" id="finishing"><div className="public-section-head"><div><span className="public-kicker">INTERIOR FINISHING</span><h2>التشطيبات والتصميم الداخلي</h2><p>خدمات التصميم والتنفيذ والتشطيب من تراث.</p></div></div>{visibleFinishingWorks.length ? <div className="public-cards">{visibleFinishingWorks.map((item,index)=><article className="public-card" key={item.id}><div className="public-card-image"><img src={item.image_url || demoProperties[0].image_url} alt={item.title}/><span>{item.category||'تشطيبات'}</span><b className="public-card-number">{String(index+1).padStart(2,'0')}</b></div><div className="public-card-body"><small>TURATH DEVELOPMENT</small><h3>{item.title}</h3><p>{item.description||'تفاصيل العمل متاحة عند التواصل.'}</p>{item.price&&<b className="public-price">{Number(item.price).toLocaleString('ar-EG')} جنيه</b>}</div></article>)}</div> : <div className="public-ad-placeholder"><span>خدمات التشطيبات</span><b>قريباً نعرض أحدث أعمال تراث في التشطيب والتصميم الداخلي</b><small>يمكنك التواصل معنا لطلب معاينة أو عرض سعر.</small><button className="public-primary" onClick={()=>jump('contact')}>اطلب عرض سعر ↗</button></div>}</section>
 
     <section className="public-listings" id="properties">
       <div className="public-section-head"><div><span className="public-kicker">REAL ESTATE</span><h2>العقارات المتاحة</h2><p>عقارات للبيع والإيجار وفرص الشراكة.</p></div></div>
