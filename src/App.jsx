@@ -92,6 +92,7 @@ function App() {
   const [logoName, setLogoName] = useState('')
   const [background, setBackground] = useState(localStorage.getItem('turath-background') || '')
   const [backgroundName, setBackgroundName] = useState('')
+  const [brandingBusy, setBrandingBusy] = useState(false)
 
   useEffect(() => {
     if (!supabase) { setLoading(false); return }
@@ -169,6 +170,40 @@ function App() {
       image.src = String(reader.result || '')
     }
     reader.readAsDataURL(file)
+  }
+
+  async function saveBranding() {
+    if (!supabase) { setNotice('تعذر الاتصال بقاعدة البيانات.'); return }
+    setBrandingBusy(true)
+    try {
+      async function uploadAsset(value, filename) {
+        if (!value || !value.startsWith('data:')) return value || null
+        const blob = await (await fetch(value)).blob()
+        const path = 'branding/' + crypto.randomUUID() + '-' + filename
+        const { error } = await supabase.storage.from('portfolio').upload(path, blob, {
+          cacheControl: '31536000', upsert: false, contentType: blob.type || 'image/jpeg'
+        })
+        if (error) throw error
+        return supabase.storage.from('portfolio').getPublicUrl(path).data.publicUrl
+      }
+      const logoUrl = await uploadAsset(logo, 'logo')
+      const backgroundUrl = await uploadAsset(background, 'background')
+      const { error } = await supabase.from('site_settings').upsert({
+        id: 1, logo_url: logoUrl, background_url: backgroundUrl, updated_at: new Date().toISOString()
+      }, { onConflict: 'id' })
+      if (error) throw error
+      setLogo(logoUrl || '')
+      setBackground(backgroundUrl || '')
+      if (logoUrl) localStorage.setItem('turath-logo', logoUrl)
+      else localStorage.removeItem('turath-logo')
+      if (backgroundUrl) localStorage.setItem('turath-background', backgroundUrl)
+      else localStorage.removeItem('turath-background')
+      setNotice('تم حفظ الشعار والخلفية على الموقع لكل الزوار.')
+    } catch (error) {
+      setNotice('تعذر حفظ الهوية على الموقع: ' + (error?.message || 'تحقق من تنفيذ تحديث إعدادات الموقع في قاعدة البيانات.'))
+    } finally {
+      setBrandingBusy(false)
+    }
   }
 
   async function refresh() {
@@ -374,7 +409,7 @@ function App() {
   const filteredProperties = useMemo(() => properties.filter(x => [x.customer_number,x.plot_number,x.address,x.ownership_original,x.deal_type,x.property_type,x.required].filter(Boolean).join(' ').toLowerCase().includes(search.toLowerCase())), [properties,search])
   const filteredTasks = useMemo(() => tasks.filter(x => [x.title,x.description,x.status].filter(Boolean).join(' ').toLowerCase().includes(search.toLowerCase())), [tasks,search])
   if (loading) return <div className="loading-screen"><div className="brand-mark">ت</div><span>جارٍ تجهيز مساحة تراث...</span></div>
-  if (!showLogin) return <PublicSite logo={logo} onLogin={() => setShowLogin(true)}/>;
+  if (!showLogin) return <PublicSite logo={logo} background={background} onLogin={() => setShowLogin(true)}/>;
   if (!session) return <Login onLogin={setSession} onBack={() => setShowLogin(false)} logo={logo} background={background}/>
   const name = profile?.full_name || profile?.username || session.user.email
   // The original TURATH owner account is the permanent system administrator.
@@ -423,7 +458,7 @@ function App() {
         {page==='portfolio' && canPublish && <><PageIntro title="نشر أعمال التشطيبات" text="ارفع صور التشطيبات وأضف وصف العمل ليظهر على الموقع العام." action={()=>setShowPortfolio(true)} actionText="إضافة عمل جديد"/><div className="ads-admin-grid">{portfolio.map(item=><article className="ads-admin-card" key={item.id}><div className="ads-admin-image">{item.image_url?<img src={item.image_url} alt={item.title}/>:<div> TURATH </div>}<span className={'ads-status '+item.status}>{item.status==='published'?'منشور':'مسودة'}</span></div><div className="ads-admin-body"><small>{item.category||'تشطيبات'}</small><h3>{item.title}</h3><p>{item.description||'بدون وصف'}</p><div className="ads-admin-actions"><select aria-label="حالة العمل" value={item.status||'published'} onChange={e=>updatePortfolioStatus(item,e.target.value)}><option value="draft">مسودة</option><option value="published">منشور</option></select></div></div></article>)}</div>{!portfolio.length&&<div className="panel"><Empty icon={ImageIcon} title="لا توجد أعمال منشورة" text="اضغط إضافة عمل جديد لرفع أول مشروع تشطيب."/></div>}</>}
         {page==='ads' && canManageAds && <><PageIntro title="إدارة الإعلانات" text="أضف إعلانات الشركات وحدد مكان ظهورها ومدة عرضها على الموقع العام." action={()=>setShowAd(true)} actionText="إضافة إعلان"/><div className="ads-admin-grid">{ads.map(ad=><article className="ads-admin-card" key={ad.id}><div className="ads-admin-image">{ad.image_url?<img src={ad.image_url} alt={ad.company_name}/>:<div>AD SPACE</div>}<span className={'ads-status '+ad.status}>{ad.status==='published'?'منشور':ad.status==='paused'?'متوقف':'مسودة'}</span></div><div className="ads-admin-body"><small>{ad.company_name} · {ad.placement==='hero'?'الشريط الرئيسي':'داخل المعروض'}</small><h3>{ad.title}</h3><p>{ad.description||'بدون وصف'}</p><div className="ads-admin-dates">من {new Date(ad.starts_at).toLocaleDateString('ar-EG')} إلى {new Date(ad.ends_at).toLocaleDateString('ar-EG')}</div><div className="ads-admin-actions"><select aria-label="حالة الإعلان" value={ad.status} onChange={e=>updateAdStatus(ad,e.target.value)}><option value="draft">مسودة</option><option value="published">منشور</option><option value="paused">متوقف</option></select><button type="button" className="ads-delete" onClick={()=>deleteAd(ad)}><Trash2 size={15}/> حذف</button></div></div></article>)}</div>{!ads.length&&<div className="panel"><Empty icon={Megaphone} title="لا توجد إعلانات حتى الآن" text="أضف أول إعلان لشركة ترغب في الظهور على منصة تراث."/></div>}</>}
         {page==='team' && <><PageIntro title="فريق العمل" text="إدارة حسابات الموظفين وتوزيعهم على أقسام الشركة." action={isAdmin?()=>setShowEmployee(true):null} actionText="إضافة موظف"/><div className="team-grid">{team.map(p=><div className="team-card" key={p.id}><div className="avatar large">{(p.full_name||p.username||'?').charAt(0)}</div><b>{p.full_name||p.username||'موظف'}</b><span>{p.job_title||'عضو فريق'}</span><small>{p.departments?.name||'لم يحدد القسم'}</small><i className={p.active===false?'status inactive':'status'}>{p.active===false?'غير نشط':'نشط'}</i></div>)}</div>{!team.length&&<div className="panel"><Empty icon={Users} title="لا يوجد موظفون ظاهرون" text="ستظهر حسابات الفريق هنا بعد ربط ملفات الموظفين." /></div>}</>}
-        {page==='settings' && <><PageIntro title="إعدادات النظام" text="إعدادات مساحة العمل والهوية البصرية."/><div className="settings-grid"><div className="panel settings-card"><div className="settings-icon"><Building2/></div><h3>هوية الشركة</h3><p>ارفع الشعار والخلفية من جهازك، وسيظهرا في واجهة النظام على هذا الجهاز.</p><label>ملف الشعار (PNG أو JPG، حتى 2 ميجابايت)</label><input type="file" accept="image/*" onChange={handleLogoUpload}/>{logoName&&<small>{logoName}</small>}{logo&&<img src={logo} alt="معاينة الشعار" style={{maxWidth:140,maxHeight:100,objectFit:'contain',margin:'12px 0'}}/>}<label>صورة خلفية النظام (حتى 8 ميجابايت)</label><input type="file" accept="image/*" onChange={handleBackgroundUpload}/>{backgroundName&&<small>{backgroundName}</small>}{background&&<img src={background} alt="معاينة الخلفية" style={{width:'100%',maxHeight:130,objectFit:'cover',borderRadius:10,margin:'12px 0'}}/>}<button className="primary-btn" onClick={()=>{if(logo)localStorage.setItem('turath-logo',logo);if(background)localStorage.setItem('turath-background',background);setNotice('تم حفظ الشعار والخلفية على هذا الجهاز')}}>حفظ الهوية والخلفية</button><button type="button" className="text-btn" onClick={()=>{localStorage.removeItem('turath-background');setBackground('');setBackgroundName('');setNotice('تمت إزالة الخلفية')}}>إزالة الخلفية</button></div><div className="panel settings-card"><div className="settings-icon"><ShieldCheck/></div><h3>الأمان والجلسات</h3><p>يتم إنهاء جلسة الدخول تلقائياً بعد خمس ساعات من تسجيل الدخول على هذا الجهاز.</p><div className="security-line"><span>مدة الجلسة</span><b>5 ساعات</b></div><div className="security-line"><span>المستخدم الحالي</span><b>{session.user.email}</b></div><div className="security-line"><span>مستوى الصلاحية</span><b>{isAdmin?'إدارة':'موظف'}</b></div></div></div></>}
+        {page==='settings' && <><PageIntro title="إعدادات النظام" text="إعدادات مساحة العمل والهوية البصرية."/><div className="settings-grid"><div className="panel settings-card"><div className="settings-icon"><Building2/></div><h3>هوية الشركة</h3><p>ارفع الشعار والخلفية من جهازك، وسيظهرا في واجهة النظام على هذا الجهاز.</p><label>ملف الشعار (PNG أو JPG، حتى 2 ميجابايت)</label><input type="file" accept="image/*" onChange={handleLogoUpload}/>{logoName&&<small>{logoName}</small>}{logo&&<img src={logo} alt="معاينة الشعار" style={{maxWidth:140,maxHeight:100,objectFit:'contain',margin:'12px 0'}}/>}<label>صورة خلفية النظام (حتى 8 ميجابايت)</label><input type="file" accept="image/*" onChange={handleBackgroundUpload}/>{backgroundName&&<small>{backgroundName}</small>}{background&&<img src={background} alt="معاينة الخلفية" style={{width:'100%',maxHeight:130,objectFit:'cover',borderRadius:10,margin:'12px 0'}}/>}<button className="primary-btn" disabled={brandingBusy} onClick={saveBranding}>{brandingBusy?'جارٍ حفظ الهوية...':'حفظ الشعار والخلفية على الموقع'}</button><button type="button" className="text-btn" onClick={()=>{localStorage.removeItem('turath-background');setBackground('');setBackgroundName('');setNotice('تمت إزالة الخلفية')}}>إزالة الخلفية</button></div><div className="panel settings-card"><div className="settings-icon"><ShieldCheck/></div><h3>الأمان والجلسات</h3><p>يتم إنهاء جلسة الدخول تلقائياً بعد خمس ساعات من تسجيل الدخول على هذا الجهاز.</p><div className="security-line"><span>مدة الجلسة</span><b>5 ساعات</b></div><div className="security-line"><span>المستخدم الحالي</span><b>{session.user.email}</b></div><div className="security-line"><span>مستوى الصلاحية</span><b>{isAdmin?'إدارة':'موظف'}</b></div></div></div></>}
       </div>
       <footer className="app-footer"><span>© TURATH GROUP</span><span>مساحة عمل موحدة لإدارة الشركة</span></footer>
     </main>
