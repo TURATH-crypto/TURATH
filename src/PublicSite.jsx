@@ -10,7 +10,6 @@ const demoProperties = [
 export default function PublicSite({ onLogin, logo, background }) {
   const [properties, setProperties] = useState([])
   const [ads, setAds] = useState([])
-  const [teamMembers, setTeamMembers] = useState([])
   const [finishingWorks, setFinishingWorks] = useState([])
   const [branding, setBranding] = useState(null)
   const [busy, setBusy] = useState(true)
@@ -20,17 +19,15 @@ export default function PublicSite({ onLogin, logo, background }) {
     let live = true
     async function load() {
       const now = new Date().toISOString()
-      const [homes, banners, staff, works, brand] = await Promise.all([
+      const [homes, banners, works, brand] = await Promise.all([
         supabase.from('property_listings').select('id,title,description,image_url,address,property_type,deal_type,price_text,created_at').eq('status','published').order('created_at',{ascending:false}).limit(30),
         supabase.from('advertisements').select('id,company_name,title,description,image_url,target_url,placement').eq('status','published').lte('starts_at',now).gte('ends_at',now).order('created_at',{ascending:false}).limit(8),
-        supabase.from('public_team_members').select('id,full_name,job_title,department_name').order('sort_order',{ascending:true}),
         supabase.from('portfolio_items').select('id,title,description,image_url,category,price,status,created_at').eq('status','published').order('created_at',{ascending:false}).limit(30),
         supabase.from('site_settings').select('logo_url,background_url').eq('id',1).maybeSingle()
       ])
       if (!live) return
       setProperties(homes.data || [])
       setAds(banners.data || [])
-      setTeamMembers(staff.data || [])
       setFinishingWorks(works.data || [])
       setBranding(brand.data || null)
       setBusy(false)
@@ -71,7 +68,7 @@ export default function PublicSite({ onLogin, logo, background }) {
   return <main className="public-site" dir="rtl">
     <header className="public-nav">
       <button className="public-brand" onClick={()=>window.scrollTo({top:0,behavior:'smooth'})} aria-label="الرئيسية">{siteLogo ? <img className="public-brand-logo" src={siteLogo} alt="شعار تراث"/> : <span className="public-mark">ت</span>}<span><b>TURATH</b><small>DEVELOPMENT</small></span></button>
-      <nav><button onClick={()=>jump('home')}>الرئيسية</button><button onClick={()=>jump('properties')}>العقارات</button><button onClick={()=>jump('team')}>فريق العمل</button><button onClick={()=>jump('about')}>عن تراث</button><button onClick={()=>jump('contact')}>تواصل معنا</button></nav>
+      <nav><button onClick={()=>jump('home')}>الرئيسية</button><button onClick={()=>jump('properties')}>العقارات</button><button onClick={()=>jump('about')}>عن تراث</button><button onClick={()=>jump('contact')}>تواصل معنا</button></nav>
       <button className="public-login" onClick={onLogin}>إدارة الموقع <span>↗</span></button>
     </header>
 
@@ -97,8 +94,6 @@ export default function PublicSite({ onLogin, logo, background }) {
 
     {finishingWorks.length>0&&<section className="public-listings public-finishing" id="finishing"><div className="public-section-head"><div><span className="public-kicker">INTERIOR FINISHING</span><h2>أعمال التشطيبات</h2><p>نماذج من أعمال تراث في التصميم والتنفيذ.</p></div></div><div className="public-cards">{finishingWorks.map((item,index)=><article className="public-card" key={item.id}><div className="public-card-image"><img src={item.image_url || demoProperties[0].image_url} alt={item.title}/><span>{item.category||'تشطيبات'}</span><b className="public-card-number">{String(index+1).padStart(2,'0')}</b></div><div className="public-card-body"><small>TURATH DEVELOPMENT</small><h3>{item.title}</h3><p>{item.description||'تفاصيل العمل متاحة عند التواصل.'}</p>{item.price&&<b className="public-price">{Number(item.price).toLocaleString('ar-EG')} جنيه</b>}</div></article>)}</div></section>}
     {inlineAds.length>0&&<section className="public-partners"><span className="public-kicker">OUR PARTNERS</span><h2>شركاء النجاح</h2><div className="public-partner-grid">{inlineAds.map(ad=><a href={ad.target_url||'#contact'} target={ad.target_url?'_blank':undefined} rel="noreferrer" key={ad.id}>{ad.image_url&&<img src={ad.image_url} alt={ad.company_name}/>}<small>شريك تراث · إعلان</small><b>{ad.title}</b><span>{ad.description}</span></a>)}</div></section>}
-
-    {teamMembers.length>0&&<section className="public-team-section" id="team"><div className="public-section-head"><div><span className="public-kicker">MEET OUR TEAM</span><h2>فريق تراث</h2><p>فريق العمل المسؤول عن متابعة المشروعات وخدمة عملائنا.</p></div></div><div className="public-team-grid">{teamMembers.map(member=><article className="public-team-card" key={member.id}><div className="public-team-avatar">{(member.full_name||'ت').trim().charAt(0)}</div><b>{member.full_name}</b><span>{member.job_title||'فريق تراث'}</span>{member.department_name&&<small>{member.department_name}</small>}</article>)}</div></section>}
 
     <section className="public-feature" id="about"><div className="public-feature-image"><img src="https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?auto=format&fit=crop&w=1200&q=85" alt="تصميم داخلي راق"/></div><div className="public-feature-copy"><span className="public-kicker">THE TURATH APPROACH</span><h2>التفاصيل الصغيرة<br/>تصنع الفرق الكبير.</h2><p>من اختيار العقار المناسب إلى تنفيذ التشطيبات، نهتم بأن تكون كل خطوة واضحة وكل تفصيلة في مكانها.</p><button onClick={()=>jump('contact')}>تواصل مع تراث <i>←</i></button></div></section>
 
