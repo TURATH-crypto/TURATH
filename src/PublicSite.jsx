@@ -11,6 +11,8 @@ export default function PublicSite({ onLogin, logo, background }) {
   const [properties, setProperties] = useState([])
   const [ads, setAds] = useState([])
   const [finishingWorks, setFinishingWorks] = useState([])
+  const [mediaWorks, setMediaWorks] = useState([])
+  const [loadError, setLoadError] = useState('')
   const [branding, setBranding] = useState(null)
   const [busy, setBusy] = useState(true)
   const [selected, setSelected] = useState(null)
@@ -22,13 +24,16 @@ export default function PublicSite({ onLogin, logo, background }) {
       const [homes, banners, works, brand] = await Promise.all([
         supabase.from('property_listings').select('id,title,description,image_url,address,property_type,deal_type,price_text,created_at').eq('status','published').order('created_at',{ascending:false}).limit(30),
         supabase.from('advertisements').select('id,company_name,title,description,image_url,target_url,placement').eq('status','published').lte('starts_at',now).gte('ends_at',now).order('created_at',{ascending:false}).limit(8),
-        supabase.from('portfolio_items').select('id,title,description,image_url,category,price,status,created_at').eq('status','published').order('created_at',{ascending:false}).limit(30),
+        supabase.from('portfolio_items').select('id,title,description,image_url,category,media_type,price,status,created_at').eq('status','published').order('created_at',{ascending:false}).limit(60),
         supabase.from('site_settings').select('logo_url,background_url').eq('id',1).maybeSingle()
       ])
       if (!live) return
+      const failed = [homes,banners,works,brand].find(result => result.error)
+      setLoadError(failed?.error?.message || '')
       setProperties(homes.data || [])
       setAds(banners.data || [])
-      setFinishingWorks(works.data || [])
+      setFinishingWorks((works.data || []).filter(item => item.category !== 'ميديا'))
+      setMediaWorks((works.data || []).filter(item => item.category === 'ميديا'))
       setBranding(brand.data || null)
       setBusy(false)
     }
@@ -36,10 +41,10 @@ export default function PublicSite({ onLogin, logo, background }) {
     return () => { live = false }
   }, [])
 
-  const shownProperties = properties.length ? properties.map(x=>({...x,kind:'property'})) : demoProperties
+  const shownProperties = properties.map(x=>({...x,kind:'property'}))
   const siteLogo = branding?.logo_url || logo
   const siteBackground = branding?.background_url || background
-  const visibleFinishingWorks = finishingWorks.filter(item => item.category !== 'ميديا')
+  const visibleFinishingWorks = finishingWorks
   const heroAd = ads.find(x => x.placement === 'hero') || ads[0]
   const inlineAds = ads.filter(x => x.id !== heroAd?.id)
 
@@ -90,8 +95,16 @@ export default function PublicSite({ onLogin, logo, background }) {
 
     <section className="public-listings public-finishing" id="finishing"><div className="public-section-head"><div><span className="public-kicker">INTERIOR FINISHING</span><h2>التشطيبات والتصميم الداخلي</h2><p>خدمات التصميم والتنفيذ والتشطيب من تراث.</p></div></div>{visibleFinishingWorks.length ? <div className="public-cards">{visibleFinishingWorks.map((item,index)=><article className="public-card" key={item.id}><div className="public-card-image"><img src={item.image_url || demoProperties[0].image_url} alt={item.title}/><span>{item.category||'تشطيبات'}</span><b className="public-card-number">{String(index+1).padStart(2,'0')}</b></div><div className="public-card-body"><small>TURATH DEVELOPMENT</small><h3>{item.title}</h3><p>{item.description||'تفاصيل العمل متاحة عند التواصل.'}</p>{item.price&&<b className="public-price">{Number(item.price).toLocaleString('ar-EG')} جنيه</b>}</div></article>)}</div> : <div className="public-ad-placeholder"><span>خدمات التشطيبات</span><b>قريباً نعرض أحدث أعمال تراث في التشطيب والتصميم الداخلي</b><small>يمكنك التواصل معنا لطلب معاينة أو عرض سعر.</small><button className="public-primary" onClick={()=>jump('contact')}>اطلب عرض سعر ↗</button></div>}</section>
 
+    {mediaWorks.length > 0 && <section className="public-listings public-media-section" id="media">
+      <div className="public-section-head"><div><span className="public-kicker">TURATH MEDIA</span><h2>الميديا وأعمالنا</h2><p>لقطات من أعمال تراث ومحتواها الإعلامي.</p></div></div>
+      <div className="public-cards">{mediaWorks.map((item,index)=><article className="public-card" key={item.id}>
+        <div className="public-card-image">{item.media_type === 'video' ? <video src={item.image_url} controls playsInline preload="metadata" aria-label={item.title}/> : <img src={item.image_url || demoProperties[0].image_url} alt={item.title}/>}<span>ميديا</span><b className="public-card-number">{String(index+1).padStart(2,'0')}</b></div>
+        <div className="public-card-body"><small>TURATH DEVELOPMENT</small><h3>{item.title}</h3><p>{item.description || 'من أعمال ومحتوى تراث.'}</p></div>
+      </article>)}</div>
+    </section>}
     <section className="public-listings" id="properties">
       <div className="public-section-head"><div><span className="public-kicker">REAL ESTATE</span><h2>العقارات المتاحة</h2><p>عقارات للبيع والإيجار وفرص الشراكة.</p></div></div>
+      {loadError && <div className="public-loading">تعذر تحميل بعض بيانات الموقع: {loadError}</div>}
       <Cards items={shownProperties}/>
     </section>
     {inlineAds.length>0&&<section className="public-partners"><span className="public-kicker">OUR PARTNERS</span><h2>شركاء النجاح</h2><div className="public-partner-grid">{inlineAds.map(ad=><a href={ad.target_url||'#contact'} target={ad.target_url?'_blank':undefined} rel="noreferrer" key={ad.id}>{ad.image_url&&<img src={ad.image_url} alt={ad.company_name}/>}<small>شريك تراث · إعلان</small><b>{ad.title}</b><span>{ad.description}</span></a>)}</div></section>}
