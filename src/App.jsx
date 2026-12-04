@@ -4,7 +4,7 @@ import PublicSite from './PublicSite'
 import {
   LayoutDashboard, Users, ClipboardList, Building2, Video, Paintbrush, Image as ImageIcon,
   Settings, LogOut, Search, Bell, Plus, Menu, X, Clock3, CheckCircle2,
-  CircleDashed, AlertCircle, ArrowUpRight, UserRound, ShieldCheck
+  CircleDashed, AlertCircle, ArrowUpRight, UserRound, ShieldCheck, Megaphone, Trash2
 } from 'lucide-react'
 
 const departments = ['الإدارة', 'العقارات', 'التشطيبات', 'الميديا']
@@ -76,6 +76,9 @@ function App() {
   const [employeeBusy, setEmployeeBusy] = useState(false)
   const [portfolioBusy, setPortfolioBusy] = useState(false)
   const [portfolio, setPortfolio] = useState([])
+  const [ads, setAds] = useState([])
+  const [showAd, setShowAd] = useState(false)
+  const [adBusy, setAdBusy] = useState(false)
   const [showPortfolio, setShowPortfolio] = useState(false)
   const [showEmployee, setShowEmployee] = useState(false)
   const [loading, setLoading] = useState(true)
@@ -110,16 +113,17 @@ function App() {
     async function load() {
       const { data } = await supabase.from('profiles').select('id, full_name, username, role, job_title, active, department_id, departments(name)').eq('id', session.user.id).maybeSingle()
       if (active) setProfile(data || { full_name: session.user.email, role: 'employee' })
-      const [c, propertiesResult, t, p, items, depts] = await Promise.all([
+      const [c, propertiesResult, t, p, items, depts, adsResult] = await Promise.all([
         supabase.from('customers').select('*').order('created_at', {ascending:false}).limit(100),
         supabase.from('properties').select('*').order('created_at', {ascending:false}).limit(200),
         supabase.from('tasks').select('*').order('created_at', {ascending:false}).limit(100),
         supabase.from('profiles').select('id,full_name,username,job_title,role,active,departments(name)').limit(100),
         supabase.from('portfolio_items').select('*').order('created_at',{ascending:false}).limit(100),
-        supabase.from('departments').select('id,name').order('name')
+        supabase.from('departments').select('id,name').order('name'),
+        supabase.from('advertisements').select('*').order('created_at',{ascending:false}).limit(100)
       ])
       if (!active) return
-      setCustomers(c.data || []); setProperties(propertiesResult.data || []); setTasks(t.data || []); setTeam(p.data || []); setPortfolio(items.data || []); setDepartmentOptions(depts.data || [])
+      setCustomers(c.data || []); setProperties(propertiesResult.data || []); setTasks(t.data || []); setTeam(p.data || []); setPortfolio(items.data || []); setDepartmentOptions(depts.data || []); setAds(adsResult.data || [])
     }
     load()
     return () => { active = false }
@@ -312,6 +316,37 @@ function App() {
   }
 
 
+  async function addAdvertisement(e) {
+    e.preventDefault()
+    const form = new FormData(e.currentTarget)
+    const starts = form.get('starts_at') ? new Date(form.get('starts_at')).toISOString() : new Date().toISOString()
+    const ends = form.get('ends_at') ? new Date(form.get('ends_at')).toISOString() : new Date(Date.now()+30*86400000).toISOString()
+    if (new Date(ends) <= new Date(starts)) { setNotice('تاريخ نهاية الإعلان لازم يكون بعد تاريخ البداية.'); return }
+    setAdBusy(true)
+    const { data, error } = await supabase.from('advertisements').insert({
+      company_name: String(form.get('company_name')||'').trim(), title: String(form.get('title')||'').trim(),
+      description: String(form.get('description')||'').trim() || null, image_url: String(form.get('image_url')||'').trim() || null,
+      target_url: String(form.get('target_url')||'').trim() || null, placement: form.get('placement') || 'inline',
+      status: form.get('status') || 'draft', starts_at: starts, ends_at: ends, created_by: session.user.id
+    }).select().single()
+    setAdBusy(false)
+    if (error) { setNotice('تعذر حفظ الإعلان: '+error.message); return }
+    setAds(current=>[data,...current]); setShowAd(false); setNotice('تم إضافة الإعلان بنجاح.')
+  }
+
+  async function updateAdStatus(ad, status) {
+    const { error } = await supabase.from('advertisements').update({status}).eq('id',ad.id)
+    if (error) setNotice('تعذر تحديث حالة الإعلان: '+error.message)
+    else { setAds(current=>current.map(x=>x.id===ad.id?{...x,status}:x)); setNotice('تم تحديث حالة الإعلان.') }
+  }
+
+  async function deleteAd(ad) {
+    if (!window.confirm('متأكد من حذف إعلان '+ad.company_name+'؟')) return
+    const { error } = await supabase.from('advertisements').delete().eq('id',ad.id)
+    if (error) setNotice('تعذر حذف الإعلان: '+error.message)
+    else { setAds(current=>current.filter(x=>x.id!==ad.id)); setNotice('تم حذف الإعلان.') }
+  }
+
   async function updatePortfolioStatus(item, status) {
     const { error } = await supabase.from('portfolio_items').update({ status }).eq('id', item.id)
     if (error) setNotice('تعذر تحديث حالة عرض العمل.')
@@ -337,17 +372,19 @@ function App() {
   const isAssistantManager = accountEmail === 'youssef@gmail.com'
   const isAdmin = isOwnerAccount || isAssistantManager || profile?.role === 'admin' || profile?.role === 'manager'
 
+  const visibleNavItems = isAdmin ? [...navItems, { id: 'ads', label: 'الإعلانات', icon: Megaphone }] : navItems
+
   return <div className="app-shell" style={background ? {backgroundImage: "linear-gradient(rgba(244,246,248,.88),rgba(244,246,248,.88)),url(" + background + ")",backgroundSize:"cover",backgroundPosition:"center",backgroundAttachment:"fixed"} : undefined}>
     {mobileNav && <button className="scrim" onClick={()=>setMobileNav(false)} aria-label="إغلاق القائمة"/>}
     <aside className={mobileNav ? 'sidebar open' : 'sidebar'}>
       <div className="side-brand">{logo ? <img className="brand-logo sidebar-logo" src={logo} alt="شعار تراث"/> : <div className="brand-mark small">ت</div>}<div><b>TURATH</b><small>GROUP WORKSPACE</small></div><button className="close-nav" onClick={()=>setMobileNav(false)}><X/></button></div>
       <div className="workspace-label">مساحة العمل</div>
-      <nav>{navItems.map(item => <button key={item.id} className={page===item.id?'nav-item active':'nav-item'} onClick={()=>{setPage(item.id);setMobileNav(false);setSearch('')}}><item.icon size={19}/><span>{item.label}</span>{item.id==='tasks' && tasks.length>0 && <small>{tasks.length}</small>}</button>)}</nav>
+      <nav>{visibleNavItems.map(item => <button key={item.id} className={page===item.id?'nav-item active':'nav-item'} onClick={()=>{setPage(item.id);setMobileNav(false);setSearch('')}}><item.icon size={19}/><span>{item.label}</span>{item.id==='tasks' && tasks.length>0 && <small>{tasks.length}</small>}</button>)}</nav>
       <div className="side-bottom"><div className="side-help"><div className="help-icon"><Building2 size={18}/></div><b>تراث جروب</b><p>مساحة موحدة لإدارة أعمالك.</p></div><button className="logout-btn" onClick={logout}><LogOut size={17}/> تسجيل الخروج</button></div>
     </aside>
 
     <main className="main-area">
-      <header className="topbar"><div className="top-left"><button className="mobile-menu" onClick={()=>setMobileNav(true)}><Menu/></button><div><span className="crumb">مساحة العمل</span><h2>{navItems.find(n=>n.id===page)?.label}</h2></div></div><div className="top-actions"><div className="today"><Clock3 size={15}/>{new Intl.DateTimeFormat('ar-EG',{weekday:'long',day:'numeric',month:'long'}).format(new Date())}</div><button className="icon-btn" title="الإشعارات"><Bell size={18}/><i/></button><div className="user-chip"><div className="avatar">{String(name).charAt(0)}</div><div><b>{name}</b><small>{profile?.job_title || 'عضو فريق'}</small></div></div></div></header>
+      <header className="topbar"><div className="top-left"><button className="mobile-menu" onClick={()=>setMobileNav(true)}><Menu/></button><div><span className="crumb">مساحة العمل</span><h2>{visibleNavItems.find(n=>n.id===page)?.label}</h2></div></div><div className="top-actions"><div className="today"><Clock3 size={15}/>{new Intl.DateTimeFormat('ar-EG',{weekday:'long',day:'numeric',month:'long'}).format(new Date())}</div><button className="icon-btn" title="الإشعارات"><Bell size={18}/><i/></button><div className="user-chip"><div className="avatar">{String(name).charAt(0)}</div><div><b>{name}</b><small>{profile?.job_title || 'عضو فريق'}</small></div></div></div></header>
 
       <div className="page-content">
         {notice && <div className="notice"><span>{notice}</span><button onClick={()=>setNotice('')}><X size={16}/></button></div>}
@@ -377,6 +414,7 @@ function App() {
           {!portfolio.length&&<div className="panel"><Empty icon={ImageIcon} title="المعرض لسه فاضي" text="أضف أول مشروع وارفع صورته من جهازك عشان يظهر هنا."/></div>}
           {!isAdmin&&<p className="portfolio-view-note">أنت بتشاهد الأعمال المنشورة فقط.</p>}
         </>}
+        {page==='ads' && isAdmin && <><PageIntro title="إدارة الإعلانات" text="أضف إعلانات الشركات وحدد مكان ظهورها ومدة عرضها على الموقع العام." action={()=>setShowAd(true)} actionText="إضافة إعلان"/><div className="ads-admin-grid">{ads.map(ad=><article className="ads-admin-card" key={ad.id}><div className="ads-admin-image">{ad.image_url?<img src={ad.image_url} alt={ad.company_name}/>:<div>AD SPACE</div>}<span className={'ads-status '+ad.status}>{ad.status==='published'?'منشور':ad.status==='paused'?'متوقف':'مسودة'}</span></div><div className="ads-admin-body"><small>{ad.company_name} · {ad.placement==='hero'?'الشريط الرئيسي':'داخل المعروض'}</small><h3>{ad.title}</h3><p>{ad.description||'بدون وصف'}</p><div className="ads-admin-dates">من {new Date(ad.starts_at).toLocaleDateString('ar-EG')} إلى {new Date(ad.ends_at).toLocaleDateString('ar-EG')}</div><div className="ads-admin-actions"><select aria-label="حالة الإعلان" value={ad.status} onChange={e=>updateAdStatus(ad,e.target.value)}><option value="draft">مسودة</option><option value="published">منشور</option><option value="paused">متوقف</option></select><button type="button" className="ads-delete" onClick={()=>deleteAd(ad)}><Trash2 size={15}/> حذف</button></div></div></article>)}</div>{!ads.length&&<div className="panel"><Empty icon={Megaphone} title="لا توجد إعلانات حتى الآن" text="أضف أول إعلان لشركة ترغب في الظهور على منصة تراث."/></div>}</>}
         {page==='team' && <><PageIntro title="فريق العمل" text="إدارة حسابات الموظفين وتوزيعهم على أقسام الشركة." action={isAdmin?()=>setShowEmployee(true):null} actionText="إضافة موظف"/><div className="team-grid">{team.map(p=><div className="team-card" key={p.id}><div className="avatar large">{(p.full_name||p.username||'?').charAt(0)}</div><b>{p.full_name||p.username||'موظف'}</b><span>{p.job_title||'عضو فريق'}</span><small>{p.departments?.name||'لم يحدد القسم'}</small><i className={p.active===false?'status inactive':'status'}>{p.active===false?'غير نشط':'نشط'}</i></div>)}</div>{!team.length&&<div className="panel"><Empty icon={Users} title="لا يوجد موظفون ظاهرون" text="ستظهر حسابات الفريق هنا بعد ربط ملفات الموظفين." /></div>}</>}
         {page==='settings' && <><PageIntro title="إعدادات النظام" text="إعدادات مساحة العمل والهوية البصرية."/><div className="settings-grid"><div className="panel settings-card"><div className="settings-icon"><Building2/></div><h3>هوية الشركة</h3><p>ارفع الشعار والخلفية من جهازك، وسيظهرا في واجهة النظام على هذا الجهاز.</p><label>ملف الشعار (PNG أو JPG، حتى 2 ميجابايت)</label><input type="file" accept="image/*" onChange={handleLogoUpload}/>{logoName&&<small>{logoName}</small>}{logo&&<img src={logo} alt="معاينة الشعار" style={{maxWidth:140,maxHeight:100,objectFit:'contain',margin:'12px 0'}}/>}<label>صورة خلفية النظام (حتى 8 ميجابايت)</label><input type="file" accept="image/*" onChange={handleBackgroundUpload}/>{backgroundName&&<small>{backgroundName}</small>}{background&&<img src={background} alt="معاينة الخلفية" style={{width:'100%',maxHeight:130,objectFit:'cover',borderRadius:10,margin:'12px 0'}}/>}<button className="primary-btn" onClick={()=>{if(logo)localStorage.setItem('turath-logo',logo);if(background)localStorage.setItem('turath-background',background);setNotice('تم حفظ الشعار والخلفية على هذا الجهاز')}}>حفظ الهوية والخلفية</button><button type="button" className="text-btn" onClick={()=>{localStorage.removeItem('turath-background');setBackground('');setBackgroundName('');setNotice('تمت إزالة الخلفية')}}>إزالة الخلفية</button></div><div className="panel settings-card"><div className="settings-icon"><ShieldCheck/></div><h3>الأمان والجلسات</h3><p>يتم إنهاء جلسة الدخول تلقائياً بعد خمس ساعات من تسجيل الدخول على هذا الجهاز.</p><div className="security-line"><span>مدة الجلسة</span><b>5 ساعات</b></div><div className="security-line"><span>المستخدم الحالي</span><b>{session.user.email}</b></div><div className="security-line"><span>مستوى الصلاحية</span><b>{isAdmin?'إدارة':'موظف'}</b></div></div></div></>}
       </div>
@@ -385,6 +423,7 @@ function App() {
     {showProperty&&<Modal title="إضافة بيانات عقارية" close={()=>setShowProperty(false)}><form onSubmit={addProperty}><label>رقم العميل *</label><input name="customer_number" required placeholder="اكتب رقم العميل"/><label>رقم القطعة</label><input name="plot_number" placeholder="رقم القطعة"/><label>العنوان</label><input name="address" placeholder="المنطقة والشارع والعنوان بالتفصيل"/><label>هل الملك أصيل؟</label><select name="ownership_original" defaultValue="لا"><option value="نعم">نعم</option><option value="لا">لا</option></select><label>نوع التعامل</label><select name="deal_type" required defaultValue=""><option value="" disabled>اختر نوع التعامل</option><option value="بيع">بيع</option><option value="إيجار">إيجار</option><option value="مشاركة أرض">مشاركة أرض</option><option value="مشاركة مصانع">مشاركة مصانع</option></select><label>نوع العقار</label><select name="property_type" required defaultValue=""><option value="" disabled>اختر نوع العقار</option><option value="تجاري">تجاري</option><option value="إداري">إداري</option><option value="سكني">سكني</option></select><label>المطلوب</label><textarea name="required" rows="4" placeholder="اكتب المطلوب..."/><button className="primary-btn full">حفظ البيانات</button></form></Modal>}
     {showCustomer&&<Modal title="إضافة عميل جديد" close={()=>setShowCustomer(false)}><form onSubmit={addCustomer}><label>اسم العميل *</label><input name="name" required placeholder="الاسم بالكامل"/><label>رقم الهاتف</label><input name="phone" placeholder="01xxxxxxxxx" dir="ltr"/><label>البريد الإلكتروني</label><input name="email" type="email" placeholder="name@email.com" dir="ltr"/><label>ملاحظات</label><textarea name="notes" rows="3" placeholder="تفاصيل إضافية عن العميل"/><button className="primary-btn full">حفظ العميل</button></form></Modal>}
     {showPortfolio&&<Modal title="إضافة عمل للمعرض" close={()=>!portfolioBusy&&setShowPortfolio(false)}><form onSubmit={addPortfolioItem}><label>اسم العمل / المنتج *</label><input name="title" required placeholder="مثال: مشروع فيلا النخيل"/><label>صورة العمل من جهازك *</label><input name="image_file" type="file" accept="image/*" required/><small className="muted">اختار صورة JPG أو PNG أو WebP.</small><label>التصنيف</label><input name="category" placeholder="تشطيبات، تصميم داخلي..." defaultValue="التشطيبات"/><label>وصف مختصر</label><textarea name="description" rows="3" placeholder="اكتب نبذة عن العمل..."/><label>السعر (اختياري)</label><input name="price" type="number" min="0" placeholder="0"/><label>حالة العمل عند الحفظ</label><select name="status" defaultValue="published"><option value="published">نشر في المعرض الآن</option><option value="in_progress">قيد التشغيل — غير منشور</option><option value="draft">حفظ كمسودة</option></select><button className="primary-btn full" disabled={portfolioBusy}>{portfolioBusy?'جارٍ رفع الصورة والحفظ...':'رفع الصورة وحفظ العمل'}</button></form></Modal>}
+    {showAd&&isAdmin&&<Modal title="إضافة إعلان جديد" close={()=>!adBusy&&setShowAd(false)}><form onSubmit={addAdvertisement}><label>اسم الشركة *</label><input name="company_name" required placeholder="اسم الشركة المعلنة"/><label>عنوان الإعلان *</label><input name="title" required placeholder="عنوان جذاب للإعلان"/><label>وصف الإعلان</label><textarea name="description" rows="3" placeholder="تفاصيل مختصرة عن العرض أو الخدمة"/><label>رابط صورة الإعلان</label><input name="image_url" type="url" placeholder="https://..." dir="ltr"/><label>رابط الانتقال عند الضغط</label><input name="target_url" type="url" placeholder="https://..." dir="ltr"/><label>مكان الظهور</label><select name="placement" defaultValue="inline"><option value="hero">الشريط الرئيسي</option><option value="inline">داخل المعروض</option></select><label>بداية العرض</label><input name="starts_at" type="datetime-local"/><label>نهاية العرض</label><input name="ends_at" type="datetime-local"/><label>حالة الإعلان</label><select name="status" defaultValue="draft"><option value="draft">مسودة</option><option value="published">نشر الآن</option><option value="paused">متوقف</option></select><button className="primary-btn full" disabled={adBusy}>{adBusy?'جارٍ الحفظ...':'حفظ الإعلان'}</button></form></Modal>}
     {showEmployee&&<Modal title="إضافة موظف جديد" close={()=>!employeeBusy&&setShowEmployee(false)}><form onSubmit={addEmployee}><label>اسم الموظف *</label><input name="full_name" required placeholder="اسم الموظف"/><label>اسم المستخدم (البريد الإلكتروني) *</label><input name="email" type="email" required placeholder="employee@email.com" dir="ltr"/><label>كلمة المرور *</label><input name="password" type="password" minLength="8" required placeholder="8 أحرف على الأقل" dir="ltr"/><button className="primary-btn full" disabled={employeeBusy}>{employeeBusy?'جارٍ إنشاء الحساب...':'إضافة الموظف'}</button></form></Modal>}
     {showTask&&<Modal title="إنشاء مهمة جديدة" close={()=>setShowTask(false)}><form onSubmit={addTask}><label>عنوان المهمة *</label><input name="title" required placeholder="اكتب عنوان المهمة"/><label>تفاصيل المهمة</label><textarea name="description" rows="4" placeholder="اكتب تفاصيل التكليف..."/><label>إسناد إلى موظف</label><select name="assigned_to" defaultValue=""><option value="">بدون إسناد حالياً</option>{team.filter(p=>p.active!==false).map(p=><option key={p.id} value={p.id}>{p.full_name||p.username} — {p.departments?.name||'بدون قسم'}</option>)}</select><label>تاريخ التسليم</label><input name="due_date" type="date"/><button className="primary-btn full">إنشاء المهمة</button></form></Modal>}
   </div>
