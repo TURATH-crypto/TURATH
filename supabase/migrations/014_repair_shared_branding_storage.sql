@@ -52,3 +52,10 @@ with check (lower(coalesce(auth.jwt() ->> 'email','')) = 'mookabakr98@gmail.com'
 
 grant select on public.site_settings to anon, authenticated;
 grant insert, update on public.site_settings to authenticated;
+
+-- Keep published ads visible to visitors only while their campaign is active.
+drop policy if exists "TURATH public live advertisements" on public.advertisements;
+create policy "TURATH public live advertisements"
+on public.advertisements for select to anon, authenticated
+using (status = 'published' and starts_at <= now() and ends_at >= now());
+grant select on public.advertisements to anon, authenticated;
