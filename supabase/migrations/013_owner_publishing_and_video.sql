@@ -35,3 +35,18 @@ create policy "TURATH owner can manage portfolio storage"
 on storage.objects for all to authenticated
 using (bucket_id = 'portfolio' and lower(coalesce(auth.jwt() ->> 'email','')) = 'mookabakr98@gmail.com')
 with check (bucket_id = 'portfolio' and lower(coalesce(auth.jwt() ->> 'email','')) = 'mookabakr98@gmail.com');
+
+drop policy if exists "TURATH owner can manage properties" on public.properties;
+create policy "TURATH owner can manage properties"
+on public.properties for all to authenticated
+using (lower(coalesce(auth.jwt() ->> 'email','')) = 'mookabakr98@gmail.com')
+with check (
+  lower(coalesce(auth.jwt() ->> 'email','')) = 'mookabakr98@gmail.com'
+  and created_by = (select auth.uid())
+);
+
+drop policy if exists "TURATH owner can manage public property listings" on public.property_listings;
+create policy "TURATH owner can manage public property listings"
+on public.property_listings for all to authenticated
+using (lower(coalesce(auth.jwt() ->> 'email','')) = 'mookabakr98@gmail.com')
+with check (lower(coalesce(auth.jwt() ->> 'email','')) = 'mookabakr98@gmail.com');
