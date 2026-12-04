@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { supabase } from './supabase'
+import PublicSite from './PublicSite'
 import {
   LayoutDashboard, Users, ClipboardList, Building2, Video, Paintbrush, Image as ImageIcon,
   Settings, LogOut, Search, Bell, Plus, Menu, X, Clock3, CheckCircle2,
@@ -17,7 +18,7 @@ const navItems = [
   { id: 'settings', label: 'الإعدادات', icon: Settings }
 ]
 
-function Login({ onLogin, logo, background }) {
+function Login({ onLogin, onBack, logo, background }) {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [busy, setBusy] = useState(false)
@@ -45,6 +46,7 @@ function Login({ onLogin, logo, background }) {
         <div className="mobile-brand">{logo ? <img className="brand-logo mobile-logo" src={logo} alt="شعار تراث"/> : <div className="brand-mark">ت</div>}<b>TURATH</b></div>
         <span className="eyebrow">مرحباً بعودتك</span>
         <h2>تسجيل الدخول</h2>
+        <button type="button" className="login-back" onClick={onBack}>العودة إلى الموقع</button>
         <p className="muted">أدخل بيانات حساب العمل للمتابعة إلى مساحة تراث.</p>
         <form onSubmit={submit}>
           <label>البريد الإلكتروني</label>
@@ -62,6 +64,7 @@ function Login({ onLogin, logo, background }) {
 }
 
 function App() {
+  const [showLogin, setShowLogin] = useState(false)
   const [session, setSession] = useState(null)
   const [profile, setProfile] = useState(null)
   const [page, setPage] = useState('portfolio')
@@ -325,7 +328,7 @@ function App() {
   const filteredProperties = useMemo(() => properties.filter(x => [x.customer_number,x.plot_number,x.address,x.ownership_original,x.deal_type,x.property_type,x.required].filter(Boolean).join(' ').toLowerCase().includes(search.toLowerCase())), [properties,search])
   const filteredTasks = useMemo(() => tasks.filter(x => [x.title,x.description,x.status].filter(Boolean).join(' ').toLowerCase().includes(search.toLowerCase())), [tasks,search])
   if (loading) return <div className="loading-screen"><div className="brand-mark">ت</div><span>جارٍ تجهيز مساحة تراث...</span></div>
-  if (!session) return <Login onLogin={setSession} logo={logo} background={background}/>
+  if (!session && !showLogin) return <PublicSite onLogin={() => setShowLogin(true)}/>\n  if (!session) return <Login onLogin={setSession} onBack={() => setShowLogin(false)} logo={logo} background={background}/>
   const name = profile?.full_name || profile?.username || session.user.email
   // The original TURATH owner account is the permanent system administrator.
   const accountEmail = session.user.email?.toLowerCase()
