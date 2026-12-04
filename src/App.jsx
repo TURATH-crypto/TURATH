@@ -372,7 +372,7 @@ function App() {
   const filteredProperties = useMemo(() => properties.filter(x => [x.customer_number,x.plot_number,x.address,x.ownership_original,x.deal_type,x.property_type,x.required].filter(Boolean).join(' ').toLowerCase().includes(search.toLowerCase())), [properties,search])
   const filteredTasks = useMemo(() => tasks.filter(x => [x.title,x.description,x.status].filter(Boolean).join(' ').toLowerCase().includes(search.toLowerCase())), [tasks,search])
   if (loading) return <div className="loading-screen"><div className="brand-mark">ت</div><span>جارٍ تجهيز مساحة تراث...</span></div>
-  if (!showLogin) return <PublicSite onLogin={() => setShowLogin(true)}/>;
+  if (!showLogin) return <PublicSite logo={logo} onLogin={() => setShowLogin(true)}/>;
   if (!session) return <Login onLogin={setSession} onBack={() => setShowLogin(false)} logo={logo} background={background}/>
   const name = profile?.full_name || profile?.username || session.user.email
   // The original TURATH owner account is the permanent system administrator.
