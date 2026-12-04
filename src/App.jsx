@@ -9,13 +9,9 @@ import {
 
 const departments = ['الإدارة', 'العقارات', 'التشطيبات', 'الميديا']
 const navItems = [
-  { id: 'portfolio', label: 'أعمال التشطيبات', icon: ImageIcon },
-  { id: 'home', label: 'لوحة المتابعة', icon: LayoutDashboard },
-  { id: 'customers', label: 'العملاء', icon: Users },
-  { id: 'properties', label: 'العقارات', icon: Building2 },
-  { id: 'tasks', label: 'المهام والتكليفات', icon: ClipboardList },
+  { id: 'portfolio', label: 'الأعمال والمشروعات', icon: ImageIcon },
   { id: 'team', label: 'فريق العمل', icon: UserRound },
-  { id: 'settings', label: 'الإعدادات', icon: Settings }
+  { id: 'settings', label: 'إعدادات الموقع', icon: Settings }
 ]
 
 function Login({ onLogin, onBack, logo, background }) {
@@ -384,11 +380,12 @@ function App() {
   const isPublisher = profile?.role === 'publisher'
   const canManageAds = isAdmin || isPublisher
   const canPublish = isAdmin || isPublisher
+  const portfolioNav = navItems.find(item => item.id === 'portfolio')
   const visibleNavItems = isAdmin
-    ? [...navItems, { id: 'ads', label: 'الإعلانات', icon: Megaphone }]
+    ? [portfolioNav, { id: 'ads', label: 'الإعلانات', icon: Megaphone }, ...navItems.filter(item => item.id !== 'portfolio')]
     : isPublisher
-      ? [navItems.find(item => item.id === 'portfolio'), { id: 'ads', label: 'الإعلانات', icon: Megaphone }]
-      : navItems
+      ? [portfolioNav, { id: 'ads', label: 'الإعلانات', icon: Megaphone }]
+      : [portfolioNav]
 
   return <div className="app-shell" style={background ? {backgroundImage: "linear-gradient(rgba(244,246,248,.88),rgba(244,246,248,.88)),url(" + background + ")",backgroundSize:"cover",backgroundPosition:"center",backgroundAttachment:"fixed"} : undefined}>
     {mobileNav && <button className="scrim" onClick={()=>setMobileNav(false)} aria-label="إغلاق القائمة"/>}
