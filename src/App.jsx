@@ -85,11 +85,24 @@ function App() {
   const [showProperty, setShowProperty] = useState(false)
   const [showTask, setShowTask] = useState(false)
   const [mobileNav, setMobileNav] = useState(false)
-  const [logo, setLogo] = useState(localStorage.getItem('turath-logo') || '')
+  const [logo, setLogo] = useState('')
   const [logoName, setLogoName] = useState('')
-  const [background, setBackground] = useState(localStorage.getItem('turath-background') || '')
+  const [background, setBackground] = useState('')
   const [backgroundName, setBackgroundName] = useState('')
   const [brandingBusy, setBrandingBusy] = useState(false)
+
+  useEffect(() => {
+    let active = true
+    async function loadBranding() {
+      const { data, error } = await supabase.from('site_settings').select('logo_url,background_url').eq('id',1).maybeSingle()
+      if (!active) return
+      if (error) { console.warn('تعذر تحميل هوية الموقع:', error.message); return }
+      setLogo(data?.logo_url || '')
+      setBackground(data?.background_url || '')
+    }
+    loadBranding()
+    return () => { active = false }
+  }, [])
 
   useEffect(() => {
     if (!supabase) { setLoading(false); return }
@@ -187,10 +200,6 @@ function App() {
       if (error) throw error
       setLogo(logoUrl || '')
       setBackground(backgroundUrl || '')
-      if (logoUrl) localStorage.setItem('turath-logo', logoUrl)
-      else localStorage.removeItem('turath-logo')
-      if (backgroundUrl) localStorage.setItem('turath-background', backgroundUrl)
-      else localStorage.removeItem('turath-background')
       setNotice('تم حفظ الشعار والخلفية على الموقع لكل الزوار.')
     } catch (error) {
       setNotice('تعذر حفظ الهوية على الموقع: ' + (error?.message || 'تحقق من تنفيذ تحديث إعدادات الموقع في قاعدة البيانات.'))
@@ -296,7 +305,7 @@ function App() {
     })
     if (uploadError) {
       setPortfolioBusy(false)
-      setNotice('تعذر رفع الصورة. تأكد من تنفيذ إعدادات معرض الصور في Supabase.')
+      setNotice('تعذر رفع الصورة: ' + uploadError.message)
       return
     }
     const { data: publicData } = supabase.storage.from('portfolio').getPublicUrl(imagePath)
@@ -308,7 +317,7 @@ function App() {
     })
     if (error) {
       await supabase.storage.from('portfolio').remove([imagePath])
-      setNotice('تم رفع الصورة لكن تعذر حفظ بيانات العمل. راجع صلاحيات جدول المعرض.')
+      setNotice('تم رفع الصورة لكن تعذر حفظ بيانات العمل: ' + error.message)
     } else {
       setShowPortfolio(false)
       setNotice('تم رفع الصورة وإضافة العمل إلى المعرض')
@@ -330,7 +339,7 @@ function App() {
     const url = supabase.storage.from('portfolio').getPublicUrl(path).data.publicUrl
     const { error } = await supabase.from('portfolio_items').insert({
       title: form.get('title'), description: form.get('description') || null,
-      image_url: url, category: 'ميديا', status: form.get('status') || 'published',
+      image_url: url, category: 'ميديا', media_type: file.type.startsWith('video/') ? 'video' : 'image', status: form.get('status') || 'published',
       created_by: session.user.id
     })
     if (error) {
@@ -431,7 +440,7 @@ function App() {
         {page==='media' && canPublish && <><PageIntro title="قسم الميديا" text="ارفع الصور والفيديوهات الإعلامية في مساحة مستقلة." action={()=>setShowMedia(true)} actionText="رفع ميديا جديدة"/><div className="ads-admin-grid">{portfolio.filter(item=>item.category==='ميديا').map(item=><article className="ads-admin-card" key={item.id}><div className="ads-admin-image">{item.image_url?<img src={item.image_url} alt={item.title}/>:<div>TURATH MEDIA</div>}<span className={'ads-status '+item.status}>{item.status==='published'?'منشور':'مسودة'}</span></div><div className="ads-admin-body"><h3>{item.title}</h3><p>{item.description||'بدون وصف'}</p><div className="ads-admin-actions"><select aria-label="حالة الميديا" value={item.status||'published'} onChange={e=>updatePortfolioStatus(item,e.target.value)}><option value="draft">مسودة</option><option value="published">منشور</option></select></div></div></article>)}</div>{!portfolio.some(item=>item.category==='ميديا')&&<div className="panel"><Empty icon={Video} title="قسم الميديا فارغ" text="ارفع أول صورة أو فيديو ليظهر هنا."/></div>}</>}
 
         {page==='ads' && canManageAds && <><PageIntro title="إدارة الإعلانات" text="أضف إعلانات الشركات وحدد مكان ظهورها ومدة عرضها على الموقع العام." action={()=>setShowAd(true)} actionText="إضافة إعلان"/><div className="ads-admin-grid">{ads.map(ad=><article className="ads-admin-card" key={ad.id}><div className="ads-admin-image">{ad.image_url?<img src={ad.image_url} alt={ad.company_name}/>:<div>AD SPACE</div>}<span className={'ads-status '+ad.status}>{ad.status==='published'?'منشور':ad.status==='paused'?'متوقف':'مسودة'}</span></div><div className="ads-admin-body"><small>{ad.company_name} · {ad.placement==='hero'?'الشريط الرئيسي':'داخل المعروض'}</small><h3>{ad.title}</h3><p>{ad.description||'بدون وصف'}</p><div className="ads-admin-dates">من {new Date(ad.starts_at).toLocaleDateString('ar-EG')} إلى {new Date(ad.ends_at).toLocaleDateString('ar-EG')}</div><div className="ads-admin-actions"><select aria-label="حالة الإعلان" value={ad.status} onChange={e=>updateAdStatus(ad,e.target.value)}><option value="draft">مسودة</option><option value="published">منشور</option><option value="paused">متوقف</option></select><button type="button" className="ads-delete" onClick={()=>deleteAd(ad)}><Trash2 size={15}/> حذف</button></div></div></article>)}</div>{!ads.length&&<div className="panel"><Empty icon={Megaphone} title="لا توجد إعلانات حتى الآن" text="أضف أول إعلان لشركة ترغب في الظهور على منصة تراث."/></div>}</>}
-        {page==='settings' && <><PageIntro title="إعدادات النظام" text="إعدادات مساحة العمل والهوية البصرية."/><div className="settings-grid"><div className="panel settings-card"><div className="settings-icon"><Building2/></div><h3>هوية الشركة</h3><p>ارفع الشعار والخلفية من جهازك، وسيظهرا في واجهة النظام على هذا الجهاز.</p><label>ملف الشعار (PNG أو JPG، حتى 2 ميجابايت)</label><input type="file" accept="image/*" onChange={handleLogoUpload}/>{logoName&&<small>{logoName}</small>}{logo&&<img src={logo} alt="معاينة الشعار" style={{maxWidth:140,maxHeight:100,objectFit:'contain',margin:'12px 0'}}/>}<label>صورة خلفية النظام (حتى 8 ميجابايت)</label><input type="file" accept="image/*" onChange={handleBackgroundUpload}/>{backgroundName&&<small>{backgroundName}</small>}{background&&<img src={background} alt="معاينة الخلفية" style={{width:'100%',maxHeight:130,objectFit:'cover',borderRadius:10,margin:'12px 0'}}/>}<button className="primary-btn" disabled={brandingBusy} onClick={saveBranding}>{brandingBusy?'جارٍ حفظ الهوية...':'حفظ الشعار والخلفية على الموقع'}</button><button type="button" className="text-btn" onClick={()=>{localStorage.removeItem('turath-background');setBackground('');setBackgroundName('');setNotice('تمت إزالة الخلفية')}}>إزالة الخلفية</button></div><div className="panel settings-card"><div className="settings-icon"><ShieldCheck/></div><h3>الأمان والجلسات</h3><p>يتم إنهاء جلسة الدخول تلقائياً بعد خمس ساعات من تسجيل الدخول على هذا الجهاز.</p><div className="security-line"><span>مدة الجلسة</span><b>5 ساعات</b></div><div className="security-line"><span>المستخدم الحالي</span><b>{session.user.email}</b></div><div className="security-line"><span>مستوى الصلاحية</span><b>{isAdmin?'إدارة':'موظف'}</b></div></div></div></>}
+        {page==='settings' && <><PageIntro title="إعدادات النظام" text="إعدادات مساحة العمل والهوية البصرية."/><div className="settings-grid"><div className="panel settings-card"><div className="settings-icon"><Building2/></div><h3>هوية الشركة</h3><p>ارفع الشعار والخلفية من جهازك، وسيتم حفظ الشعار والخلفية على الموقع ليظهرا لكل الزوار والأجهزة.</p><label>ملف الشعار (PNG أو JPG، حتى 2 ميجابايت)</label><input type="file" accept="image/*" onChange={handleLogoUpload}/>{logoName&&<small>{logoName}</small>}{logo&&<img src={logo} alt="معاينة الشعار" style={{maxWidth:140,maxHeight:100,objectFit:'contain',margin:'12px 0'}}/>}<label>صورة خلفية النظام (حتى 8 ميجابايت)</label><input type="file" accept="image/*" onChange={handleBackgroundUpload}/>{backgroundName&&<small>{backgroundName}</small>}{background&&<img src={background} alt="معاينة الخلفية" style={{width:'100%',maxHeight:130,objectFit:'cover',borderRadius:10,margin:'12px 0'}}/>}<button className="primary-btn" disabled={brandingBusy} onClick={saveBranding}>{brandingBusy?'جارٍ حفظ الهوية...':'حفظ الشعار والخلفية على الموقع'}</button><button type="button" className="text-btn" onClick={()=>{setBackground('');setBackgroundName('');setNotice('اضغط حفظ الهوية لتأكيد إزالة الخلفية من الموقع.') }}>إزالة الخلفية</button></div><div className="panel settings-card"><div className="settings-icon"><ShieldCheck/></div><h3>الأمان والجلسات</h3><p>يتم إنهاء جلسة الدخول تلقائياً بعد خمس ساعات من تسجيل الدخول على هذا الجهاز.</p><div className="security-line"><span>مدة الجلسة</span><b>5 ساعات</b></div><div className="security-line"><span>المستخدم الحالي</span><b>{session.user.email}</b></div><div className="security-line"><span>مستوى الصلاحية</span><b>{isAdmin?'إدارة':'موظف'}</b></div></div></div></>}
       </div>
       <footer className="app-footer"><span>© TURATH GROUP</span><span>مساحة عمل موحدة لإدارة الشركة</span></footer>
     </main>
