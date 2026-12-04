@@ -50,6 +50,8 @@ Deno.serve(async (req) => {
   const username = String(input.username ?? "").trim() || null
   const job_title = String(input.job_title ?? "").trim() || null
   const department_id = String(input.department_id ?? "").trim() || null
+  const requestedRole = String(input.role ?? "employee")
+  const role = requestedRole === "publisher" ? "publisher" : "employee"
 
   if (!email || !/^\S+@\S+\.\S+$/.test(email) || password.length < 8 || !full_name)
     return respond({ error: "Provide a valid email, full name, and password of at least 8 characters" }, 400)
