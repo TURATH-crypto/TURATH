@@ -33,7 +33,7 @@ export default function PublicSite({ onLogin, logo }) {
     return () => { live = false }
   }, [])
 
-  const shownProperties = properties.length ? properties.map(x=>({...x,kind:'property'})) : (demoHidden ? [] : demoProperties)
+  const shownProperties = properties.length ? properties.map(x=>({...x,kind:'property'})) : demoProperties
   const heroAd = ads.find(x => x.placement === 'hero') || ads[0]
   const inlineAds = ads.filter(x => x.id !== heroAd?.id)
 
