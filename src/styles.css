@@ -69,3 +69,5 @@
 .side-bottom{flex-shrink:0;margin-top:auto;padding-top:12px;background:#fff}
 .logout-btn{min-height:46px;justify-content:center;border:1px solid #f0dddd;border-radius:10px;background:#fff7f7;color:#9b4f4f;font-weight:700;cursor:pointer}
 .logout-btn:hover{background:#fceeee;color:#873d3d}
+
+.login-back{display:block;margin:0 0 14px;padding:0;border:0;background:none;color:#68899b;font:600 10px 'Cairo',sans-serif;cursor:pointer}
