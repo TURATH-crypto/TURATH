@@ -7,10 +7,11 @@ const demoProperties = [
   { id:'demo-p2', kind:'property', title:'وحدة إدارية بموقع مميز', description:'نموذج تجريبي لعرض الوحدات التجارية والإدارية.', address:'عرض تجريبي · قابل للاستبدال', deal_type:'إيجار', property_type:'إداري', image_url:'https://images.unsplash.com/photo-1497366754035-f200968a6e72?auto=format&fit=crop&w=1000&q=85', demo:true },
   { id:'demo-p3', kind:'property', title:'فرصة استثمار عقاري', description:'نموذج تجريبي لعرض فرص الشراكة والاستثمار.', address:'عرض تجريبي · قابل للاستبدال', deal_type:'شراكة', property_type:'تجاري', image_url:'https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?auto=format&fit=crop&w=1000&q=85', demo:true }
 ]
-export default function PublicSite({ onLogin, logo }) {
+export default function PublicSite({ onLogin, logo, background }) {
   const [properties, setProperties] = useState([])
   const [ads, setAds] = useState([])
   const [teamMembers, setTeamMembers] = useState([])
+  const [finishingWorks, setFinishingWorks] = useState([])
   const [busy, setBusy] = useState(true)
   const [selected, setSelected] = useState(null)
 
@@ -18,15 +19,17 @@ export default function PublicSite({ onLogin, logo }) {
     let live = true
     async function load() {
       const now = new Date().toISOString()
-      const [homes, banners, staff] = await Promise.all([
+      const [homes, banners, staff, works] = await Promise.all([
         supabase.from('property_listings').select('id,title,description,image_url,address,property_type,deal_type,price_text,created_at').eq('status','published').order('created_at',{ascending:false}).limit(30),
         supabase.from('advertisements').select('id,company_name,title,description,image_url,target_url,placement').eq('status','published').lte('starts_at',now).gte('ends_at',now).order('created_at',{ascending:false}).limit(8),
-        supabase.from('public_team_members').select('id,full_name,job_title,department_name').order('sort_order',{ascending:true})
+        supabase.from('public_team_members').select('id,full_name,job_title,department_name').order('sort_order',{ascending:true}),
+        supabase.from('portfolio_items').select('id,title,description,image_url,category,price,status,created_at').eq('status','published').order('created_at',{ascending:false}).limit(30)
       ])
       if (!live) return
       setProperties(homes.data || [])
       setAds(banners.data || [])
       setTeamMembers(staff.data || [])
+      setFinishingWorks(works.data || [])
       setBusy(false)
     }
     load()
@@ -43,7 +46,7 @@ export default function PublicSite({ onLogin, logo }) {
   function ProjectCard({item,index}) {
     return <button type="button" className="public-card public-card-button" onClick={() => setSelected(item)}>
       <div className="public-card-image">
-        <img src={item.image_url || (item.kind === 'property' ? demoProperties[0].image_url : demoWorks[0].image_url)} alt={item.title}/>
+        <img src={item.image_url || demoProperties[0].image_url} alt={item.title}/>
         <span>{item.demo ? 'عرض تجريبي' : item.kind==='property' ? 'عقار' : item.category || 'تشطيبات'}</span>
         <b className="public-card-number">{String(index+1).padStart(2,'0')}</b>
       </div>
@@ -87,6 +90,7 @@ export default function PublicSite({ onLogin, logo }) {
       <Cards items={shownProperties}/>
     </section>
 
+    {finishingWorks.length>0&&<section className="public-listings public-finishing" id="finishing"><div className="public-section-head"><div><span className="public-kicker">INTERIOR FINISHING</span><h2>أعمال التشطيبات</h2><p>نماذج من أعمال تراث في التصميم والتنفيذ.</p></div></div><div className="public-cards">{finishingWorks.map((item,index)=><article className="public-card" key={item.id}><div className="public-card-image"><img src={item.image_url || demoProperties[0].image_url} alt={item.title}/><span>{item.category||'تشطيبات'}</span><b className="public-card-number">{String(index+1).padStart(2,'0')}</b></div><div className="public-card-body"><small>TURATH DEVELOPMENT</small><h3>{item.title}</h3><p>{item.description||'تفاصيل العمل متاحة عند التواصل.'}</p>{item.price&&<b className="public-price">{Number(item.price).toLocaleString('ar-EG')} جنيه</b>}</div></article>)}</div></section>}
     {inlineAds.length>0&&<section className="public-partners"><span className="public-kicker">OUR PARTNERS</span><h2>شركاء النجاح</h2><div className="public-partner-grid">{inlineAds.map(ad=><a href={ad.target_url||'#contact'} target={ad.target_url?'_blank':undefined} rel="noreferrer" key={ad.id}>{ad.image_url&&<img src={ad.image_url} alt={ad.company_name}/>}<small>شريك تراث · إعلان</small><b>{ad.title}</b><span>{ad.description}</span></a>)}</div></section>}
 
     {teamMembers.length>0&&<section className="public-team-section" id="team"><div className="public-section-head"><div><span className="public-kicker">MEET OUR TEAM</span><h2>فريق تراث</h2><p>فريق العمل المسؤول عن متابعة المشروعات وخدمة عملائنا.</p></div></div><div className="public-team-grid">{teamMembers.map(member=><article className="public-team-card" key={member.id}><div className="public-team-avatar">{(member.full_name||'ت').trim().charAt(0)}</div><b>{member.full_name}</b><span>{member.job_title||'فريق تراث'}</span>{member.department_name&&<small>{member.department_name}</small>}</article>)}</div></section>}
