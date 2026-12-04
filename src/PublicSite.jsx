@@ -12,6 +12,7 @@ export default function PublicSite({ onLogin, logo, background }) {
   const [ads, setAds] = useState([])
   const [teamMembers, setTeamMembers] = useState([])
   const [finishingWorks, setFinishingWorks] = useState([])
+  const [branding, setBranding] = useState(null)
   const [busy, setBusy] = useState(true)
   const [selected, setSelected] = useState(null)
 
@@ -19,17 +20,19 @@ export default function PublicSite({ onLogin, logo, background }) {
     let live = true
     async function load() {
       const now = new Date().toISOString()
-      const [homes, banners, staff, works] = await Promise.all([
+      const [homes, banners, staff, works, brand] = await Promise.all([
         supabase.from('property_listings').select('id,title,description,image_url,address,property_type,deal_type,price_text,created_at').eq('status','published').order('created_at',{ascending:false}).limit(30),
         supabase.from('advertisements').select('id,company_name,title,description,image_url,target_url,placement').eq('status','published').lte('starts_at',now).gte('ends_at',now).order('created_at',{ascending:false}).limit(8),
         supabase.from('public_team_members').select('id,full_name,job_title,department_name').order('sort_order',{ascending:true}),
-        supabase.from('portfolio_items').select('id,title,description,image_url,category,price,status,created_at').eq('status','published').order('created_at',{ascending:false}).limit(30)
+        supabase.from('portfolio_items').select('id,title,description,image_url,category,price,status,created_at').eq('status','published').order('created_at',{ascending:false}).limit(30),
+        supabase.from('site_settings').select('logo_url,background_url').eq('id',1).maybeSingle()
       ])
       if (!live) return
       setProperties(homes.data || [])
       setAds(banners.data || [])
       setTeamMembers(staff.data || [])
       setFinishingWorks(works.data || [])
+      setBranding(brand.data || null)
       setBusy(false)
     }
     load()
@@ -37,6 +40,8 @@ export default function PublicSite({ onLogin, logo, background }) {
   }, [])
 
   const shownProperties = properties.length ? properties.map(x=>({...x,kind:'property'})) : demoProperties
+  const siteLogo = branding?.logo_url || logo
+  const siteBackground = branding?.background_url || background
   const heroAd = ads.find(x => x.placement === 'hero') || ads[0]
   const inlineAds = ads.filter(x => x.id !== heroAd?.id)
 
@@ -65,7 +70,7 @@ export default function PublicSite({ onLogin, logo, background }) {
 
   return <main className="public-site" dir="rtl">
     <header className="public-nav">
-      <button className="public-brand" onClick={()=>window.scrollTo({top:0,behavior:'smooth'})} aria-label="الرئيسية">{logo ? <img className="public-brand-logo" src={logo} alt="شعار تراث"/> : <span className="public-mark">ت</span>}<span><b>TURATH</b><small>DEVELOPMENT</small></span></button>
+      <button className="public-brand" onClick={()=>window.scrollTo({top:0,behavior:'smooth'})} aria-label="الرئيسية">{siteLogo ? <img className="public-brand-logo" src={siteLogo} alt="شعار تراث"/> : <span className="public-mark">ت</span>}<span><b>TURATH</b><small>DEVELOPMENT</small></span></button>
       <nav><button onClick={()=>jump('home')}>الرئيسية</button><button onClick={()=>jump('properties')}>العقارات</button><button onClick={()=>jump('team')}>فريق العمل</button><button onClick={()=>jump('about')}>عن تراث</button><button onClick={()=>jump('contact')}>تواصل معنا</button></nav>
       <button className="public-login" onClick={onLogin}>إدارة الموقع <span>↗</span></button>
     </header>
@@ -99,7 +104,7 @@ export default function PublicSite({ onLogin, logo, background }) {
 
     <section className="public-contact-content public-home-contact" id="contact"><div><span className="public-kicker">CONTACT TURATH</span><h2>خلّينا نبدأ خطوتك القادمة.</h2><p>للاستفسار عن العقارات أو فرص التعاون والإعلان، تواصل مع فريق تراث.</p><button className="public-primary" onClick={onLogin}>تواصل مع فريق الشركة ↗</button></div><div className="public-contact-note"><b>مساحات إعلانية للشركات</b><p>نوفر مساحات إعلانية للشركات والعلامات التجارية ذات الصلة بالعقارات والتشطيبات.</p><span>إدارة الإعلانات متاحة من بوابة إدارة الموقع.</span></div></section>
 
-    <footer className="public-footer"><button className="public-brand" onClick={()=>window.scrollTo({top:0,behavior:'smooth'})}>{logo ? <img className="public-brand-logo" src={logo} alt="شعار تراث"/> : <span className="public-mark">ت</span>}<span><b>TURATH</b><small>DEVELOPMENT</small></span></button><div className="public-footer-links"><button onClick={()=>jump('properties')}>العقارات</button><button onClick={()=>jump('about')}>عن تراث</button><button onClick={()=>jump('contact')}>تواصل معنا</button></div><span>© {new Date().getFullYear()} TURATH DEVELOPMENT · ALL RIGHTS RESERVED</span><button className="footer-login" onClick={onLogin}>إدارة الموقع ↗</button></footer>
+    <footer className="public-footer"><button className="public-brand" onClick={()=>window.scrollTo({top:0,behavior:'smooth'})}>{siteLogo ? <img className="public-brand-logo" src={siteLogo} alt="شعار تراث"/> : <span className="public-mark">ت</span>}<span><b>TURATH</b><small>DEVELOPMENT</small></span></button><div className="public-footer-links"><button onClick={()=>jump('properties')}>العقارات</button><button onClick={()=>jump('about')}>عن تراث</button><button onClick={()=>jump('contact')}>تواصل معنا</button></div><span>© {new Date().getFullYear()} TURATH DEVELOPMENT · ALL RIGHTS RESERVED</span><button className="footer-login" onClick={onLogin}>إدارة الموقع ↗</button></footer>
 
     {selected && <div className="public-detail-backdrop" onClick={()=>setSelected(null)}><section className="public-detail-modal" onClick={e=>e.stopPropagation()}><button className="public-detail-close" onClick={()=>setSelected(null)}>×</button><img src={selected.image_url} alt={selected.title}/><div><span className="public-kicker">{selected.demo?'نموذج تجريبي':'TURATH REAL ESTATE'}</span><h2>{selected.title}</h2><p>{selected.description || selected.address || 'للاستفسار عن التفاصيل، تواصل مع فريق تراث.'}</p>{selected.address&&<small>{selected.address}</small>}{(selected.price_text||selected.price)&&<b className="public-price">{selected.price_text||Number(selected.price).toLocaleString('ar-EG')+' جنيه'}</b>}<button className="public-primary" onClick={()=>{setSelected(null);jump('contact')}}>استفسر عن التفاصيل ↗</button></div></section></div>}
   </main>
