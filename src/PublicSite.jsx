@@ -7,7 +7,7 @@ const pages = [
   ['home','الرئيسية'],['properties','العقارات'],['work','التشطيبات'],['about','من نحن'],['contact','تواصل معنا']
 ]
 
-export default function PublicSite({ onLogin }) {
+export default function PublicSite({ onLogin, logo }) {
   const [page, setPage] = useState('home')
   const [projects, setProjects] = useState([])
   const [properties, setProperties] = useState([])
@@ -73,7 +73,7 @@ export default function PublicSite({ onLogin }) {
 
   return <main className="public-site" dir="rtl">
     <header className="public-nav">
-      <button className="public-brand" onClick={()=>navigate('home')} aria-label="الرئيسية"><span className="public-mark">ت</span><span><b>TURATH</b><small>DEVELOPMENT</small></span></button>
+      <button className="public-brand" onClick={()=>navigate('home')} aria-label="الرئيسية">{logo ? <img className="public-brand-logo" src={logo} alt="شعار تراث"/> : <span className="public-mark">ت</span>}<span><b>TURATH</b><small>DEVELOPMENT</small></span></button>
       <nav>{pages.map(([key,label])=><button key={key} className={page===key?'active':''} onClick={()=>navigate(key)}>{label}</button>)}</nav>
       <button className="public-login" onClick={onLogin}>بوابة الموظفين <span>↗</span></button>
     </header>
