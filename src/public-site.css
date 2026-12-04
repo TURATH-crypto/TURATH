@@ -173,3 +173,84 @@
   .public-nav .public-login{flex-shrink:0;padding:8px 9px;font-size:9px}
   .public-hero{scroll-margin-top:72px}
 }
+
+
+/* Mobile layout correction: keep the header readable and prevent horizontal overflow */
+@media (max-width: 600px) {
+  .public-site { width: 100%; max-width: 100%; overflow-x: clip; }
+  .public-nav {
+    height: auto;
+    min-height: 0;
+    padding: 10px 12px 8px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 10px;
+    overflow: visible;
+  }
+  .public-nav .public-brand { order: 1; }
+  .public-nav .public-login { order: 2; margin-inline-start: auto; }
+  .public-nav nav {
+    order: 3;
+    flex: 0 0 100%;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    margin-top: 3px;
+    padding: 5px 0 2px;
+    gap: 18px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    justify-content: flex-start;
+    -webkit-overflow-scrolling: touch;
+  }
+  .public-nav nav button { flex: 0 0 auto; font-size: 11px; padding: 7px 0; }
+  .public-nav .public-brand-logo { width: 40px; height: 40px; max-width: 40px; }
+  .public-nav .public-brand b { font-size: 11px; }
+  .public-nav .public-brand small { font-size: 7px; }
+  .public-login { white-space: nowrap; }
+  .public-hero {
+    height: auto;
+    min-height: 570px;
+    padding: 70px 0 82px;
+    scroll-margin-top: 100px;
+  }
+  .public-hero-content { width: 88%; max-width: 100%; margin-right: 6%; padding-bottom: 0; }
+  .public-hero h1 { font-size: clamp(36px, 10vw, 46px); line-height: 1.35; letter-spacing: -1px; overflow-wrap: anywhere; }
+  .public-hero-content p { max-width: 100%; font-size: 13px; line-height: 2; }
+  .public-hero-actions { flex-wrap: wrap; gap: 12px 18px; }
+  .public-primary { max-width: 100%; gap: 14px; padding: 13px 15px; }
+  .public-hero-bottom { gap: 10px; flex-wrap: wrap; height: auto; min-height: 48px; padding: 10px 0; font-size: 7px; }
+  .public-intro-strip { grid-template-columns: 1fr; }
+  .public-ad-hero { align-items: flex-start; flex-wrap: wrap; }
+  .public-ad-copy { min-width: 0; flex: 1 1 160px; overflow-wrap: anywhere; }
+  .public-listings, .public-partners { padding: 44px 5% 52px; }
+  .public-section-head h2, .public-partners > h2 { font-size: clamp(25px, 7vw, 32px); line-height: 1.5; }
+  .public-cards { grid-template-columns: minmax(0, 1fr); }
+  .public-card-image { height: auto; aspect-ratio: 4 / 3; }
+  .public-card-body { padding: 17px; }
+  .public-card-body h3 { font-size: 16px; overflow-wrap: anywhere; }
+  .public-card-body p { min-height: 0; }
+  .public-feature { grid-template-columns: minmax(0, 1fr); }
+  .public-feature-image { height: 230px; min-height: 230px; }
+  .public-feature-copy { padding: 34px 7%; }
+  .public-feature h2 { font-size: clamp(27px, 8vw, 34px); }
+  .public-contact-content { grid-template-columns: minmax(0, 1fr); gap: 22px; padding: 38px 6%; }
+  .public-contact-content h2 { font-size: clamp(26px, 8vw, 32px); }
+  .public-contact-note { min-width: 0; padding: 22px; }
+  .public-footer { align-items: flex-start; gap: 14px; }
+  .public-footer-links { width: 100%; flex-wrap: wrap; }
+  .public-footer > span { width: 100%; overflow-wrap: anywhere; line-height: 1.8; }
+  .public-detail-backdrop { padding: 10px; }
+  .public-detail-modal { width: 100%; max-height: 92dvh; overflow-y: auto; }
+}
+@media (max-width: 380px) {
+  .public-nav { padding-inline: 8px; }
+  .public-nav nav { gap: 13px; }
+  .public-nav nav button { font-size: 10px; }
+  .public-login { padding: 7px 8px; font-size: 8px; }
+  .public-hero-content { width: 90%; margin-right: 5%; }
+  .public-hero h1 { font-size: 35px; }
+  .public-hero-bottom { font-size: 6px; }
+}
