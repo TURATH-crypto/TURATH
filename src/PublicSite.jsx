@@ -76,7 +76,7 @@ export default function PublicSite({ onLogin }) {
 
     <section className="public-advertise" id="advertise">
       <div><span className="public-kicker">YOUR BRAND, OUR SPACE</span><h2>خلّي علامتك<br/>قدام جمهور جديد.</h2><p>مساحات إعلانية مميزة للشركات والعلامات التجارية على منصة TURATH DEVELOPMENT.</p></div>
-      <div className="public-ad-box"><span>ADVERTISING SPACE</span><b>مساحتك الإعلانية هنا</b><small>ظهور احترافي داخل منصة تراث</small><a href="mailto:info@turath.com">استفسر عن المساحات <i>↗</i></a></div>
+      <div className="public-ad-box"><span>ADVERTISING SPACE</span><b>مساحتك الإعلانية هنا</b><small>ظهور احترافي داخل منصة تراث</small><a href="#about">تفاصيل المساحات الإعلانية <i>↗</i></a></div>
     </section>
 
     <section className="public-about" id="about"><span className="public-kicker">ABOUT TURATH</span><h2>من الفكرة إلى المساحة.</h2><p>تراث تجمع بين فرص العقارات وأعمال التشطيبات والتطوير، في منصة واحدة تسهّل اكتشاف المشروعات والتواصل بشأنها.</p></section>
