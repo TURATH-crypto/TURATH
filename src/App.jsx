@@ -267,7 +267,7 @@ function App() {
       setNotice(data?.error || detail || 'تعذر إنشاء حساب الموظف. تحقق من نشر الدالة وصلاحياتك.')
       return
     }
-    const newEmployee = { id: data.id, full_name: employee.full_name, username: employee.email, role: 'employee', active: true }
+    const newEmployee = { id: data.id, full_name: employee.full_name, username: employee.email, role: employee.role, active: true }
     setTeam(current => [newEmployee, ...current.filter(p => p.id !== data.id)])
     try {
       await refresh()
