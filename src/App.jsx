@@ -404,7 +404,7 @@ function App() {
   const name = profile?.full_name || profile?.username || session.user.email
   // The original TURATH owner account is the permanent system administrator.
   const accountEmail = session.user.email?.toLowerCase()
-  const isOwnerAccount = accountEmail === 'turath@gmail.com'
+  const isOwnerAccount = accountEmail === 'mookabakr98@gmail.com'
   const isAdmin = isOwnerAccount || profile?.role === 'admin' || profile?.role === 'manager'
   const isPublisher = profile?.role === 'publisher'
   const canManageAds = isAdmin || isPublisher
