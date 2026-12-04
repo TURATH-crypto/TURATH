@@ -254,22 +254,23 @@ function App() {
       created_by: session.user.id
     }).select().single()
     if (error) { setNotice('تعذر حفظ بيانات العقار: ' + error.message); return }
+    let publishMessage = 'تم حفظ العقار ونشره على الموقع العام.'
     const imageFile = form.get('image_file')
     if (imageFile instanceof File && imageFile.size) {
       const safeName = imageFile.name.replace(/[^a-zA-Z0-9._-]/g, '-')
       const imagePath = 'properties/' + crypto.randomUUID() + '-' + safeName
       const { error: uploadError } = await supabase.storage.from('portfolio').upload(imagePath, imageFile, { cacheControl:'3600', upsert:false, contentType:imageFile.type })
       if (uploadError) {
-        setNotice('تم حفظ العقار، لكن تعذر رفع صورته: ' + uploadError.message)
+        publishMessage = 'تم حفظ العقار، لكن تعذر رفع صورته: ' + uploadError.message
       } else {
         const imageUrl = supabase.storage.from('portfolio').getPublicUrl(imagePath).data.publicUrl
         const { error: listingError } = await supabase.from('property_listings').update({ image_url: imageUrl }).eq('source_property_id', data.id)
-        if (listingError) setNotice('تم حفظ العقار، لكن تعذر ربط الصورة بالعرض العام: ' + listingError.message)
+        if (listingError) publishMessage = 'تم حفظ العقار، لكن تعذر ربط الصورة بالعرض العام: ' + listingError.message
       }
     }
     setProperties(current => [data, ...current])
     setShowProperty(false)
-    if (!notice) setNotice('تم حفظ العقار ونشره على الموقع العام.')
+    setNotice(publishMessage)
   }
 
   async function addTask(e) {
