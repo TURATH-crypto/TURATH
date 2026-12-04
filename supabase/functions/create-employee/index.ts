@@ -60,7 +60,7 @@ Deno.serve(async (req) => {
   if (createError || !created.user) return respond({ error: createError?.message ?? "Could not create user" }, 400)
 
   const { error: insertError } = await admin.from("profiles").insert({
-    id: created.user.id, full_name, username, job_title, department_id, role: "employee", active: true,
+    id: created.user.id, full_name, username, job_title, department_id, role, active: true,
   })
   if (insertError) {
     await admin.auth.admin.deleteUser(created.user.id)
